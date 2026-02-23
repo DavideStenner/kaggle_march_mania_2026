@@ -17,10 +17,12 @@ CALCULATIONS_DICT = {
 
 class Transformer(BaseTransformer):
     _mapper_categorical_to_save: dict[str, dict[str, int]]
+    _current_dataset_name: str
     
     def __init__(self):
         super().__init__()
         self._mapper_categorical_to_save = {}
+        self._current_dataset_name = ""
         
     def _load(self, path: str) -> pl.DataFrame:
         """Load raw data from source"""
@@ -31,7 +33,10 @@ class Transformer(BaseTransformer):
         df.write_parquet(path)
     
     def _downcast_categorical(self, df: pl.DataFrame) -> pl.DataFrame:
-        mapper_categorical = get_mapper_categorical(df)
+        mapper_categorical = get_mapper_categorical(
+            data=df, 
+            exclude_columns=SKIP_CATEGORICAL_MAPPING.get(self._current_dataset_name, [])
+        )
         
         if not mapper_categorical:
             return df
@@ -68,6 +73,7 @@ class Transformer(BaseTransformer):
         
         for dataset_name, calculation_func in CALCULATIONS_DICT.items():
             logger.info(f"Processing dataset: {dataset_name}")
+            self._current_dataset_name = dataset_name
             
             path_data = Path(bronze_folder) / f"{dataset_name}.parquet"
             
