@@ -1,0 +1,12 @@
+.env
+.venv
+__pycache__/
+
+# Python build artifacts
+*.egg-info/
+
+test/
+experiments/*
+!experiments/.gitkeep
+data/*
+!data/.gitkeep

@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ncaa"
+version = "0.1.0"
+description = "NCAA March Madness Tournament Prediction Model - Kaggle 2026"
+authors = [
+    {name = "Davide Stenner"}
+]
+requires-python = ">=3.13.0"
+dependencies = [
+    "polars",
+    "lightgbm"
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+zip-safe = false
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[project.optional-dependencies]
+dev = [
+    "kaggle",
+    "python-dotenv"
+]
