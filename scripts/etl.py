@@ -33,6 +33,7 @@ if __name__ == "__main__":
     )
     
     if not args.skip_bronze:
+        logger.info("Starting bronze ingestion step")
         ingestor = Ingestion()
         ingestor.process(
             raw_folder=os.environ['RAW_FOLDER'],
@@ -40,8 +41,10 @@ if __name__ == "__main__":
         )
 
     if not args.skip_silver:
+        logger.info("Starting silver transformation step")
         transformer = Transformer()
         transformer.process(
             bronze_folder=os.environ['BRONZE_FOLDER'],
-            silver_folder=os.environ['SILVER_FOLDER']
+            silver_folder=os.environ['SILVER_FOLDER'],
+            category_folder=os.environ['CATEGORY_MAPPER_FOLDER']
         )
