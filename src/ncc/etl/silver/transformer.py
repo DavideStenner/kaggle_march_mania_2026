@@ -79,6 +79,8 @@ class Transformer(BaseTransformer):
         
         total_original_size = 0
         total_new_size = 0
+        total_memory_usage = 0
+        total_new_memory_usage = 0
         
         for dataset_name, calculation_func in CALCULATIONS_DICT.items():
             logger.info(f"Processing dataset: {dataset_name}")
@@ -87,12 +89,16 @@ class Transformer(BaseTransformer):
             path_data = Path(bronze_folder) / f"{dataset_name}.parquet"
             
             total_original_size += path_data.stat().st_size
-            
+
             try:
                 df = self._load(f"{bronze_folder}/{dataset_name}.parquet")
+                total_memory_usage += df.estimated_size()
+                
                 df = calculation_func(df)
                 df = self._downcast(df)
                 df = self._clean(df)
+                
+                total_new_memory_usage += df.estimated_size()
                 self._save(df, f"{silver_folder}/{dataset_name}.parquet")
                 
                 total_new_size += (Path(silver_folder) / f"{dataset_name}.parquet").stat().st_size
@@ -115,3 +121,6 @@ class Transformer(BaseTransformer):
         logger.info(f"Total original size: {total_original_size/1024} kb")
         logger.info(f"Total new size: {total_new_size/1024} kb")
         logger.info(f"Total reduction: {(total_original_size - total_new_size)/1024} kb")
+        logger.info(f"Total original memory usage: {total_memory_usage/1024} kb")
+        logger.info(f"Total new memory usage: {total_new_memory_usage/1024} kb")
+        logger.info(f"Total memory reduction: {(total_memory_usage - total_new_memory_usage)/1024} kb")
