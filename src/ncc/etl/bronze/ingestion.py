@@ -20,8 +20,14 @@ class Ingestion(BaseIngestion):
         logger.info(f"Processing data from {raw_folder}")
         
         raw_folder_path = Path(raw_folder)
+        file_list = list(raw_folder_path.glob("*.csv"))
         
-        for file in raw_folder_path.glob("*.csv"):
+        logger.info(f"Found {len(file_list)} files in {raw_folder}")
+        
+        total_original_size = sum(file.stat().st_size for file in file_list)
+        logger.info(f"Total original size: {total_original_size/1024:.2f} KB")
+        
+        for file in file_list:
             
             original_size = file.stat().st_size
             df = self._load(str(file))
@@ -34,8 +40,17 @@ class Ingestion(BaseIngestion):
                     str(save_path)
                 )
                 new_size = save_path.stat().st_size
-                logger.info(f"Saved {file.name} to {save_path.name} ({(1-new_size/original_size)*100:.2f}% size change)")
+                # log size change in kb
+                logger.info(f"Saved {file.stem} - ({(original_size-new_size)/1024:.2f} KB) reduction")
                 
             except Exception as e:
                 logger.error(f"Error saving data to {bronze_folder}: {e}")
                 raise
+        
+        total_new_size = sum((Path(bronze_folder) / file.with_suffix(".parquet").name).stat().st_size for file in file_list)
+        
+        logger.info("")
+        logger.info("")
+        logger.info(f"Finished processing {len(file_list)} files")
+        logger.info(f"Total new size: {total_new_size/1024:.2f} KB")
+        logger.info(f"Total reduction: {(total_original_size-total_new_size)/1024:.2f} KB")

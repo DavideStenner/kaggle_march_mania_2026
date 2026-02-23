@@ -35,8 +35,8 @@ if __name__ == "__main__":
     if not args.skip_bronze:
         ingestor = Ingestion()
         ingestor.process(
-            raw_folder=os.environ['BRONZE_FOLDER'],
-            bronze_folder=os.path.join(experiment_path, "data/bronze")
+            raw_folder=os.environ['RAW_FOLDER'],
+            bronze_folder=os.environ['BRONZE_FOLDER']
         )
 
     if not args.skip_silver:

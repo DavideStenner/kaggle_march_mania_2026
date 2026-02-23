@@ -2,7 +2,7 @@ import os
 
 PROJECT_STRUCTURE = [
     "logs",
-    "data/bronze", "data/silver", "data/gold",
+    "data/gold",
     "models",
 ]
 
