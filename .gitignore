@@ -8,5 +8,7 @@ __pycache__/
 test/
 experiments/*
 !experiments/.gitkeep
-data/*
+data/*/*
+data/*zip
+!data/*/.gitkeep
 !data/.gitkeep
