@@ -42,6 +42,6 @@ if __name__ == "__main__":
     if not args.skip_silver:
         transformer = Transformer()
         transformer.process(
-            bronze_folder=os.path.join(experiment_path, "data/bronze"),
-            silver_folder=os.path.join(experiment_path, "data/silver")
+            bronze_folder=os.environ['BRONZE_FOLDER'],
+            silver_folder=os.environ['SILVER_FOLDER']
         )
