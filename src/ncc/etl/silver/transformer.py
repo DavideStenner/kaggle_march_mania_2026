@@ -5,7 +5,10 @@ import polars as pl
 from pathlib import Path
 
 from ..base.base import BaseTransformer
-from .calculations import get_cities
+from .calculations import (
+    get_cities, get_mconferencetourneygames, 
+    get_mgamecities, identify_calculations
+)
 from .dtype import get_mapper_categorical, get_unsigned_integer_type
 
 logger = logging.getLogger(__name__)
@@ -13,8 +16,14 @@ logger = logging.getLogger(__name__)
 # FILE_NAME = 'calculations.py'
 CALCULATIONS_DICT = {
     'Cities': get_cities,
+    'Conferences': identify_calculations,
+    'MConferenceTourneyGames': get_mconferencetourneygames,
+    'MGameCities': get_mgamecities
 }
-
+SKIP_CATEGORICAL_MAPPING = {
+    'Conferences': ['ConfAbbrev', 'Description'],
+    'MConferenceTourneyGames': ['ConfAbbrev']
+}
 class Transformer(BaseTransformer):
     _mapper_categorical_to_save: dict[str, dict[str, int]]
     _current_dataset_name: str
