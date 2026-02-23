@@ -16,7 +16,10 @@ logger = logging.getLogger(__name__)
 
 
 class Orchestrator:
-    script_mapping: dict[str, str] = {}
+    script_mapping: dict[str, str] = {
+        "create_experiment": "scripts/create_experiment.py",
+        "ingestion": "scripts/etl.py",
+    }
 
     def __init__(self, experiment: str):
         self.experiment = experiment
@@ -61,12 +64,24 @@ class Orchestrator:
 
     def run(self) -> None:
         self.run_step("create_experiment")
-        self.run_step("ingestion")
+        
+        args_etl = []
+        
+        if os.getenv("SKIP_BRONZE", "0") == "1":
+            args_etl.append("-sb")
+        
+        if os.getenv("SKIP_SILVER", "0") == "1":
+            args_etl.append("-ss")
+            
+        self.run_step(
+            "ingestion",
+            *args_etl
+        )
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--experiment", required=True, help="Experiment name")
+    parser.add_argument("-e", "--experiment", required=True, help="Experiment name")
     args = parser.parse_args()
 
     experiment = args.experiment
