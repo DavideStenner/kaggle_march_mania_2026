@@ -4,10 +4,14 @@ import polars as pl
 
 class BaseIngestion(ABC):
     @abstractmethod
-    def _load(self, path: str) -> pl.DataFrame:
+    def _load(self, raw_folder: str) -> pl.DataFrame:
         """Load raw data from source"""
         pass
     
+    @abstractmethod
+    def _save(self, df: pl.DataFrame, bronze_folder: str) -> None:
+        """Save processed data to destination"""
+        pass
     @abstractmethod
     def _save(self, df: pl.DataFrame, path: str) -> None:
         """Save processed data to destination"""
