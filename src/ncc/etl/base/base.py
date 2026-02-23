@@ -35,6 +35,6 @@ class BaseTransformer(ABC):
         pass
 
     @abstractmethod
-    def process(self, bronze_folder: str, silver_folder: str) -> None:
+    def process(self, bronze_folder: str, silver_folder: str, category_folder: str) -> None:
         """Process raw data and return processed DataFrame"""
         pass
