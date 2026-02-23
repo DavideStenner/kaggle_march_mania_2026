@@ -12,15 +12,29 @@ class BaseIngestion(ABC):
     def _save(self, df: pl.DataFrame, bronze_folder: str) -> None:
         """Save processed data to destination"""
         pass
+    
+class BaseTransformer(ABC):
+    @abstractmethod
+    def _load(self, path: str) -> pl.DataFrame:
+        """Load data from source"""
+        pass
+
     @abstractmethod
     def _save(self, df: pl.DataFrame, path: str) -> None:
         """Save processed data to destination"""
         pass
     
-    def process(self, path: str) -> None:
+    @abstractmethod
+    def _downcast(self, df: pl.DataFrame) -> pl.DataFrame:
+        """Downcast data types to optimize memory usage"""
+        pass
+
+    @abstractmethod
+    def _clean(self, df: pl.DataFrame) -> pl.DataFrame:
+        """Clean data"""
+        pass
+
+    @abstractmethod
+    def process(self, bronze_folder: str, silver_folder: str) -> None:
         """Process raw data and return processed DataFrame"""
-        # load raw data from source
-        df = self._load(path)
-        
-        # save raw data to destination
-        self._save(df, path)
+        pass
