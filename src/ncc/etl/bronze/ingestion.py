@@ -1,7 +1,7 @@
 import logging
 import polars as pl
 
-from ..base.ingestion import BaseIngestion
+from ..base.base import BaseIngestion
 
 logger = logging.getLogger(__name__)
 

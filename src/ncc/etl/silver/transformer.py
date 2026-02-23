@@ -1,7 +1,7 @@
 import logging
 import polars as pl
 
-from ..base.ingestion import BaseTransformer
+from ..base.base import BaseTransformer
 
 logger = logging.getLogger(__name__)
 
