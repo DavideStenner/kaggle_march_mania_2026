@@ -1,5 +1,70 @@
 import polars as pl
 
+# SECTION 1 BASICS
+# TEAMS
+def get_teams(data: pl.DataFrame, gender: str) -> pl.DataFrame:
+    data = data.with_columns(
+        pl.col('TeamID').cast(pl.UInt16),
+        pl.col('TeamName').cast(pl.Utf8),
+        pl.col('FirstD1Season').cast(pl.UInt16),
+        pl.col('LastD1Season').cast(pl.UInt16),
+        pl.lit(gender).alias('Gender').cast(pl.Utf8)
+    )
+    return data
+
+#SEASONS
+def get_seasons(data: pl.DataFrame, gender: str) -> pl.DataFrame:
+    data = (
+        data
+        .with_columns(
+            pl.col('Season').cast(pl.UInt16),
+            #combine with daynum to get date
+            pl.col('DayZero').cast(pl.Date),
+            pl.lit(gender).alias('Gender').cast(pl.Utf8)
+        )
+        .drop(['RegionW', 'RegionX', 'RegionY', 'RegionZ'])
+    )
+    return data
+
+# NCAATourneySeeds
+def get_ncaatourneyseeds(data: pl.DataFrame, gender: str) -> pl.DataFrame:
+    data = data.with_columns(
+        pl.col('Season').cast(pl.UInt16),
+        pl.col('Seed').cast(pl.Utf8),
+        pl.col('TeamID').cast(pl.UInt16),
+        pl.lit(gender).alias('Gender').cast(pl.Utf8)
+    )
+    return data
+
+# RegularSeasonCompactResults
+def get_regularseasoncompactresults(data: pl.DataFrame, gender: str) -> pl.DataFrame:
+    data = data.with_columns(
+        pl.col('Season').cast(pl.UInt16),
+        
+        # offset from MSeasons.DayZero
+        pl.col('DayNum').cast(pl.UInt8),
+        pl.col('WTeamID').cast(pl.UInt16),
+        pl.col('LTeamID').cast(pl.UInt16),
+        pl.col('WScore').cast(pl.UInt16),
+        pl.col('LScore').cast(pl.UInt16),
+        pl.col('WLoc').cast(pl.Utf8),
+        pl.col('NumOT').cast(pl.UInt8),
+        pl.lit(gender).alias('Gender').cast(pl.Utf8)
+    )
+    return data
+
+def get_massey_ordinals(data: pl.DataFrame, gender: str) -> pl.DataFrame:
+    data = data.with_columns(
+        pl.col('Season').cast(pl.UInt16),
+        pl.col('RankingDayNum').cast(pl.UInt8),
+        pl.col('TeamID').cast(pl.UInt16),
+        pl.col('OrdinalRank').cast(pl.UInt16),
+        pl.col('SystemName').cast(pl.Utf8),
+        pl.lit(gender).alias('Gender').cast(pl.Utf8)
+    )
+    return data
+
+
 def get_cities(data: pl.DataFrame, gender: str) -> pl.DataFrame:
     data = data.with_columns(
         pl.col('CityID').cast(pl.UInt16),
@@ -9,7 +74,7 @@ def get_cities(data: pl.DataFrame, gender: str) -> pl.DataFrame:
 
     return data
 
-def identify_calculations(data: pl.DataFrame, gender: str) -> pl.DataFrame:
+def get_conferences(data: pl.DataFrame, gender: str) -> pl.DataFrame:
     return data
 
 def get_conferencetourneygames(data: pl.DataFrame, gender: str) -> pl.DataFrame:

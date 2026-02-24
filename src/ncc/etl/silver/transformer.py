@@ -5,10 +5,8 @@ import polars as pl
 from pathlib import Path
 
 from ..base.base import BaseTransformer
-from .calculations import (
-    get_cities, get_conferencetourneygames, 
-    get_gamecities, identify_calculations
-)
+from .calculations import *
+
 from .dtype import get_mapper_categorical, get_unsigned_integer_type
 from ..utils.utils import get_number_of_rows, get_number_of_columns
 
@@ -16,12 +14,25 @@ logger = logging.getLogger(__name__)
 
 # FILE_NAME, "M" OR "W" OR "" (suffix), 'calculations.py'
 CALCULATIONS_LIST = [
+    #SECTION 1 BASICS
+    ('Teams', ["M", "W"], get_teams),
+    ('Seasons', ["M", "W"], get_seasons),
+    ('NCAATourneySeeds', ["M", "W"], get_ncaatourneyseeds),
+    ('RegularSeasonCompactResults', ["M", "W"], get_regularseasoncompactresults),
+    
+    
     ('Cities', [""], get_cities),
-    ('Conferences', [""], identify_calculations),
+    ('Conferences', [""], get_conferences),
     ('ConferenceTourneyGames', ['M', 'W'], get_conferencetourneygames),
-    ('GameCities', ['M', 'W'], get_gamecities)
+    ('GameCities', ['M', 'W'], get_gamecities),
+    #not used
+    # ('MasseyOrdinals', ['M', 'W'], get_massey_ordinals),
 ]
 SKIP_CATEGORICAL_MAPPING = {
+    #SECTION 1 BASICS
+    'NCAATourneySeeds': ['Seed'],
+    
+    
     'Conferences': ['ConfAbbrev', 'Description'],
     'ConferenceTourneyGames': ['ConfAbbrev'],
 }
