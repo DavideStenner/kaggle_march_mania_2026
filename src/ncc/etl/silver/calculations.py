@@ -64,6 +64,7 @@ def get_regularseasoncompactresults(data: pl.DataFrame, gender: str) -> pl.DataF
         pl.col('LScore').cast(pl.UInt16),
         pl.col('WLoc').cast(pl.Utf8),
         pl.col('NumOT').cast(pl.UInt8),
+        pl.lit('regular').alias('SeasonType').cast(pl.Utf8),
         pl.lit(gender).alias('Gender').cast(pl.Utf8)
     )
     return data
@@ -79,11 +80,15 @@ def get_ncaatourneycompactresults(data: pl.DataFrame, gender: str) -> pl.DataFra
         pl.col('LScore').cast(pl.UInt16),
         pl.col('WLoc').cast(pl.Utf8),
         pl.col('NumOT').cast(pl.UInt8),
+        pl.lit('tournament').alias('SeasonType').cast(pl.Utf8),
         pl.lit(gender).alias('Gender').cast(pl.Utf8)
     )
     return data
 
 #END OF BASICS
+
+#UTILS
+
 def get_massey_ordinals(data: pl.DataFrame, gender: str) -> pl.DataFrame:
     data = data.with_columns(
         pl.col('Season').cast(pl.UInt16),
