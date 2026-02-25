@@ -28,13 +28,13 @@ CALCULATIONS_LIST = [
     #not used
     # ('MasseyOrdinals', ['M', 'W'], get_massey_ordinals),
 ]
-SKIP_CATEGORICAL_MAPPING = {
+CATEGORICAL_ENCODING_MAPPING = {
     #SECTION 1 BASICS
-    'NCAATourneySeeds': ['Seed'],
-    
-    
-    'Conferences': ['ConfAbbrev', 'Description'],
-    'ConferenceTourneyGames': ['ConfAbbrev'],
+    'Teams': ['TeamName'],
+    'NCAATourneySeeds': [],
+    'Seasons': [],
+    'RegularSeasonCompactResults': ['WLoc'],
+    'NCAATourneyCompactResults': ['WLoc'],
 }
     
 class Transformer(BaseTransformer):
