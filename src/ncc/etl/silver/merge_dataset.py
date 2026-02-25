@@ -10,8 +10,8 @@ def merge_dataset(_dataset_collection: dict[str, pl.DataFrame]) -> pl.DataFrame:
     
     dataset = pl.concat(
         [
-            _dataset_collection['RegularSeasonCompactResults'],
-            _dataset_collection['NCAATourneyCompactResults'],
+            _dataset_collection['RegularSeasonDetailedResults'],
+            _dataset_collection['NCAATourneyDetailedResults'],
         ]
     )
     starting_rows = get_number_of_rows(dataset)

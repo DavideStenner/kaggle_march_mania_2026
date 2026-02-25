@@ -1,4 +1,10 @@
+import logging
+
 import polars as pl
+
+from ...etl.utils.utils import get_number_of_rows
+
+logger = logging.getLogger(__name__)
 
 # SECTION 1 BASICS
 # TEAMS
@@ -64,11 +70,52 @@ def get_regularseasoncompactresults(data: pl.DataFrame, gender: str) -> pl.DataF
         pl.col('LScore').cast(pl.UInt16),
         pl.col('WLoc').cast(pl.Utf8),
         pl.col('NumOT').cast(pl.UInt8),
-        pl.lit('regular').alias('SeasonType').cast(pl.Utf8),
+        pl.lit('Regular').alias('SeasonType').cast(pl.Utf8),
         pl.lit(gender).alias('Gender').cast(pl.Utf8)
     )
     return data
 
+# RegularSeasonDetailedResults
+def get_regularseasondetailedresults(data: pl.DataFrame, gender: str) -> pl.DataFrame:
+    additional_count_columns = [
+        "FGM", "FGA", "FGM3", "FGA3", "FTM", "FTA", "OR", "DR", "Ast", "TO", "Stl", "Blk", "PF"
+    ]
+    data = data.with_columns(
+        pl.col('Season').cast(pl.UInt16),
+        pl.col('DayNum').cast(pl.UInt8),
+        pl.col('WTeamID').cast(pl.UInt16),
+        pl.col('WScore').cast(pl.UInt16),
+        pl.col('LTeamID').cast(pl.UInt16),
+        pl.col('LScore').cast(pl.UInt16),
+        pl.col('WLoc').cast(pl.Utf8),
+        pl.col('NumOT').cast(pl.UInt8),
+        pl.lit('Regular').alias('SeasonType').cast(pl.Utf8),
+        pl.lit(gender).alias('Gender').cast(pl.Utf8),
+        *[pl.col("W" + col_name).cast(pl.Int16) for col_name in additional_count_columns],
+        *[pl.col("L" + col_name).cast(pl.Int16) for col_name in additional_count_columns]
+    )
+    return data
+
+# NCAATourneyDetailedResults
+def get_ncaatourneydetailedresults(data: pl.DataFrame, gender: str) -> pl.DataFrame:
+    additional_count_columns = [
+        "FGM", "FGA", "FGM3", "FGA3", "FTM", "FTA", "OR", "DR", "Ast", "TO", "Stl", "Blk", "PF"
+    ]
+    data = data.with_columns(
+        pl.col('Season').cast(pl.UInt16),
+        pl.col('DayNum').cast(pl.UInt8),
+        pl.col('WTeamID').cast(pl.UInt16),
+        pl.col('WScore').cast(pl.UInt16),
+        pl.col('LTeamID').cast(pl.UInt16),
+        pl.col('LScore').cast(pl.UInt16),
+        pl.col('WLoc').cast(pl.Utf8),
+        pl.col('NumOT').cast(pl.UInt8),
+        pl.lit('NCAA').alias('SeasonType').cast(pl.Utf8),
+        pl.lit(gender).alias('Gender').cast(pl.Utf8),
+        *[pl.col("W" + col_name).cast(pl.Int16) for col_name in additional_count_columns],
+        *[pl.col("L" + col_name).cast(pl.Int16) for col_name in additional_count_columns]
+    )
+    return data
 # NCAATourneyCompactResults
 def get_ncaatourneycompactresults(data: pl.DataFrame, gender: str) -> pl.DataFrame:
     data = data.with_columns(

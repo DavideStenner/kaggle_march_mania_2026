@@ -19,10 +19,14 @@ CALCULATIONS_LIST = [
     ('Teams', ["M", "W"], get_teams),
     ('Seasons', ["M", "W"], get_seasons),
     ('NCAATourneySeeds', ["M", "W"], get_ncaatourneyseeds),
-    ('RegularSeasonCompactResults', ["M", "W"], get_regularseasoncompactresults),
-    ('NCAATourneyCompactResults', ["M", "W"], get_ncaatourneycompactresults),
+    ('RegularSeasonDetailedResults', ["M", "W"], get_regularseasondetailedresults),
+    ('NCAATourneyDetailedResults', ["M", "W"], get_ncaatourneydetailedresults),
+    # ('RegularSeasonCompactResults', ["M", "W"], get_regularseasoncompactresults),
+    # ('NCAATourneyCompactResults', ["M", "W"], get_ncaatourneycompactresults),
     
-    # ('Cities', [""], get_cities),
+    #UTILS
+    ('GameCities', ["M", "W"], get_gamecities),
+    ('Cities', [""], get_cities),
     # ('Conferences', [""], get_conferences),
     # ('ConferenceTourneyGames', ['M', 'W'], get_conferencetourneygames),
     # ('GameCities', ['M', 'W'], get_gamecities),
@@ -36,6 +40,10 @@ CATEGORICAL_ENCODING_MAPPING = {
     'Seasons': [],
     'RegularSeasonCompactResults': ['WLoc'],
     'NCAATourneyCompactResults': ['WLoc'],
+    'RegularSeasonDetailedResults': ['WLoc'],
+    'NCAATourneyDetailedResults': ['WLoc'],
+    'GameCities': [],
+    'Cities': ['City', 'State'],
 }
     
 class Transformer(BaseTransformer):
