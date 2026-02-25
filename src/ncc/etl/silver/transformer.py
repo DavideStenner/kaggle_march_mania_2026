@@ -9,6 +9,7 @@ from .calculations import *
 
 from .dtype import get_mapper_categorical, get_unsigned_integer_type
 from ..utils.utils import get_number_of_rows, get_number_of_columns
+from .merge_dataset import merge_dataset
 
 logger = logging.getLogger(__name__)
 
@@ -50,14 +51,6 @@ class Transformer(BaseTransformer):
             key: pl.DataFrame() for key, _, _ in CALCULATIONS_LIST
         }
         
-    def _load(self, path: str) -> pl.DataFrame:
-        """Load raw data from source"""
-        return pl.read_parquet(path)
-    
-    def _save(self, df: pl.DataFrame, path: str) -> None:
-        """Save processed data to destination"""
-        df.write_parquet(path)
-    
     def _downcast_categorical(self, df: pl.DataFrame, columns_to_encode: list[str]) -> pl.DataFrame:
         mapper_categorical = get_mapper_categorical(
             data=df, 
@@ -152,4 +145,8 @@ class Transformer(BaseTransformer):
                     num_rows=get_number_of_rows(df),
                     num_cols=get_number_of_columns(df)
                 )
-            )            
+            )
+        
+        silver_dataset = merge_dataset(self._dataset_collection)
+        
+        silver_dataset.write_parquet(Path(silver_folder) / "silver_dataset.parquet")
