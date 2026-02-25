@@ -19,12 +19,12 @@ CALCULATIONS_LIST = [
     ('Seasons', ["M", "W"], get_seasons),
     ('NCAATourneySeeds', ["M", "W"], get_ncaatourneyseeds),
     ('RegularSeasonCompactResults', ["M", "W"], get_regularseasoncompactresults),
+    ('NCAATourneyCompactResults', ["M", "W"], get_ncaatourneycompactresults),
     
-    
-    ('Cities', [""], get_cities),
-    ('Conferences', [""], get_conferences),
-    ('ConferenceTourneyGames', ['M', 'W'], get_conferencetourneygames),
-    ('GameCities', ['M', 'W'], get_gamecities),
+    # ('Cities', [""], get_cities),
+    # ('Conferences', [""], get_conferences),
+    # ('ConferenceTourneyGames', ['M', 'W'], get_conferencetourneygames),
+    # ('GameCities', ['M', 'W'], get_gamecities),
     #not used
     # ('MasseyOrdinals', ['M', 'W'], get_massey_ordinals),
 ]
@@ -58,10 +58,10 @@ class Transformer(BaseTransformer):
         """Save processed data to destination"""
         df.write_parquet(path)
     
-    def _downcast_categorical(self, df: pl.DataFrame) -> pl.DataFrame:
+    def _downcast_categorical(self, df: pl.DataFrame, columns_to_encode: list[str]) -> pl.DataFrame:
         mapper_categorical = get_mapper_categorical(
             data=df, 
-            exclude_columns=SKIP_CATEGORICAL_MAPPING.get(self._current_dataset_name, [])
+            columns_to_encode=columns_to_encode
         )
         
         if not mapper_categorical:
@@ -107,7 +107,11 @@ class Transformer(BaseTransformer):
                 )
                 total_memory_usage += data.estimated_size()
                 
-                data = self._downcast_categorical(data)       
+                categorical_to_encode = CATEGORICAL_ENCODING_MAPPING[dataset_name]
+                
+                if len(categorical_to_encode) > 0:
+                    logger.info(f"Downcasting categorical columns: {', '.join(categorical_to_encode)}")
+                    data = self._downcast_categorical(data, columns_to_encode=categorical_to_encode)
                     
                 total_new_memory_usage += data.estimated_size()
                 
@@ -148,4 +152,4 @@ class Transformer(BaseTransformer):
                     num_rows=get_number_of_rows(df),
                     num_cols=get_number_of_columns(df)
                 )
-            )
+            )            
