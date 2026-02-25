@@ -22,8 +22,10 @@ def merge_dataset(_dataset_collection: dict[str, pl.DataFrame]) -> pl.DataFrame:
         on=['Season', 'Gender'], how='left'
     )
     
-    if dataset.select(pl.col('DayZero').is_null().any()).item():
-        logger.warning("There are null values in 'DayZero' column after merging with 'Seasons' dataset.")
+    null_dayzero_count = dataset.select(pl.col('DayZero').is_null().sum()).item()
+    
+    if null_dayzero_count > 0:
+        logger.warning(f"There are {null_dayzero_count} null values in 'DayZero' column after merging with 'Seasons' dataset.")
         
     # add GameDate column by adding DayZero and DayNum, then drop DayZero which is useless after this transformation
     dataset = (
@@ -47,7 +49,25 @@ def merge_dataset(_dataset_collection: dict[str, pl.DataFrame]) -> pl.DataFrame:
         _dataset_collection['Teams'].rename({teams_name: f"L{teams_name}" for teams_name in columns_teams}), 
         on=['LTeamID', 'Gender'], how='left'
     )
+    # add game city information
+    dataset = (
+        dataset
+        .join(
+            _dataset_collection['GameCities'], 
+            on=['Season', 'DayNum', 'WTeamID', 'LTeamID', 'SeasonType', 'Gender'], how='left'
+        )
+    )
+    null_cityid_count = dataset.select(pl.col('CityID').is_null().sum()).item()
     
+    if null_cityid_count > 0:
+        logger.warning(f"There are {null_cityid_count} null values in 'CityID' column after merging with 'GameCities' dataset.")
+        
+    #add city information
+    dataset = dataset.join(
+        _dataset_collection['Cities'], 
+        on='CityID', how='left'
+    ).drop('CityID')
+        
     # add ID
     dataset = dataset.with_columns(
         pl.concat_str(

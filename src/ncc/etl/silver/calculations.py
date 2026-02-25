@@ -127,7 +127,7 @@ def get_ncaatourneycompactresults(data: pl.DataFrame, gender: str) -> pl.DataFra
         pl.col('LScore').cast(pl.UInt16),
         pl.col('WLoc').cast(pl.Utf8),
         pl.col('NumOT').cast(pl.UInt8),
-        pl.lit('tournament').alias('SeasonType').cast(pl.Utf8),
+        pl.lit('NCAA').alias('SeasonType').cast(pl.Utf8),
         pl.lit(gender).alias('Gender').cast(pl.Utf8)
     )
     return data
@@ -135,6 +135,33 @@ def get_ncaatourneycompactresults(data: pl.DataFrame, gender: str) -> pl.DataFra
 #END OF BASICS
 
 #UTILS
+def get_gamecities(data: pl.DataFrame, gender: str) -> pl.DataFrame:
+    starting_rows = get_number_of_rows(data)
+    data = (
+        data
+        .filter(pl.col('CRType').is_in(['Regular', 'NCAA']))
+        .with_columns(
+            pl.col('Season').cast(pl.UInt16),
+            pl.col('DayNum').cast(pl.UInt8),
+            pl.col('WTeamID').cast(pl.UInt16),
+            pl.col('LTeamID').cast(pl.UInt16),
+            pl.col('CRType').cast(pl.Utf8),
+            pl.col('CityID').cast(pl.UInt16),
+            pl.lit(gender).alias('Gender').cast(pl.Utf8)
+        )
+        .rename({'CRType': 'SeasonType'})
+    )
+    logger.info(f"Filtered only Regular and NCAA games {starting_rows - get_number_of_rows(data)} rows removed.")
+    return data
+
+def get_cities(data: pl.DataFrame, gender: str) -> pl.DataFrame:
+    data = data.with_columns(
+        pl.col('CityID').cast(pl.UInt16),
+        pl.col('City').cast(pl.Utf8),
+        pl.col('State').cast(pl.Utf8),
+    )
+
+    return data
 
 def get_massey_ordinals(data: pl.DataFrame, gender: str) -> pl.DataFrame:
     data = data.with_columns(
@@ -148,15 +175,6 @@ def get_massey_ordinals(data: pl.DataFrame, gender: str) -> pl.DataFrame:
     return data
 
 
-def get_cities(data: pl.DataFrame, gender: str) -> pl.DataFrame:
-    data = data.with_columns(
-        pl.col('CityID').cast(pl.UInt16),
-        pl.col('City').cast(pl.Utf8),
-        pl.col('State').cast(pl.Utf8),
-    )
-
-    return data
-
 def get_conferences(data: pl.DataFrame, gender: str) -> pl.DataFrame:
     return data
 
@@ -167,18 +185,6 @@ def get_conferencetourneygames(data: pl.DataFrame, gender: str) -> pl.DataFrame:
         pl.col('DayNum').cast(pl.UInt8),
         pl.col('WTeamID').cast(pl.UInt16),
         pl.col('LTeamID').cast(pl.UInt16),
-        pl.lit(gender).alias('Gender').cast(pl.Utf8)
-    )
-    return data
-
-def get_gamecities(data: pl.DataFrame, gender: str) -> pl.DataFrame:
-    data = data.with_columns(
-        pl.col('Season').cast(pl.UInt16),
-        pl.col('DayNum').cast(pl.UInt8),
-        pl.col('WTeamID').cast(pl.UInt16),
-        pl.col('LTeamID').cast(pl.UInt16),
-        pl.col('CRType').cast(pl.Utf8),
-        pl.col('CityID').cast(pl.UInt16),
         pl.lit(gender).alias('Gender').cast(pl.Utf8)
     )
     return data
