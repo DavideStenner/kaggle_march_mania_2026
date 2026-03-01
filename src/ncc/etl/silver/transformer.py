@@ -70,7 +70,39 @@ class Transformer(BaseTransformer):
         self._dataset_collection = {
             key: pl.DataFrame() for key, _, _ in CALCULATIONS_LIST
         }
+    
+    def data_quality_checks(self, df: pl.DataFrame) -> None:
+        # calculate stats (number of nulls, number of unique values, min, max, mean) for each column and log them
+        list_of_record = []
         
+        for col in df.columns:
+            base_stat = {
+                'column': col,
+                'num_nulls': df.select(pl.col(col).is_null().sum()).item(),
+                'num_unique': df.select(pl.col(col).n_unique()).item()
+            }
+            if df[col].dtype != pl.Utf8:
+                base_stat.update({
+                    "min_value": df.select(pl.col(col).min()).item(),
+                    "max_value": df.select(pl.col(col).max()).item(),
+                    "mean_value": df.select(pl.col(col).mean()).item()
+                })
+            else:
+                base_stat.update({
+                    "min_value": None,
+                    "max_value": None,
+                    "mean_value": None
+                })
+            list_of_record.append(base_stat)
+            
+        df_stats = pl.DataFrame(list_of_record)
+        with pl.Config(
+            tbl_rows=-1,  # Show all rows
+            fmt_str_lengths=100,  # Increase string length display
+            tbl_width_chars=1000  # Increase table width
+        ):
+            logger.info(f"Data quality checks for silver dataset:\n{df_stats.__repr__()}")
+            
     def _downcast_categorical(self, df: pl.DataFrame, columns_to_encode: list[str]) -> pl.DataFrame:
         mapper_categorical = get_mapper_categorical(
             data=df, 
@@ -168,5 +200,7 @@ class Transformer(BaseTransformer):
             )
         
         silver_dataset = merge_dataset(self._dataset_collection)
+        
+        self.data_quality_checks(silver_dataset)
         
         silver_dataset.write_parquet(Path(silver_folder) / "silver_dataset.parquet")
