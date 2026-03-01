@@ -30,11 +30,10 @@ CALCULATIONS_LIST = [
     
     #SUPPLEMENT
     ('TeamCoaches', ['M'], get_mteamcoaches),
+    ('TeamConferences', ["M", "W"], get_conferences),
     
-    # ('Conferences', [""], get_conferences),
-    # ('ConferenceTourneyGames', ['M', 'W'], get_conferencetourneygames),
-    # ('GameCities', ['M', 'W'], get_gamecities),
     #not used
+    # ('ConferenceTourneyGames', ['M', 'W'], get_conferencetourneygames),
     # ('MasseyOrdinals', ['M', 'W'], get_massey_ordinals),
 ]
 CATEGORICAL_ENCODING_MAPPING = {
@@ -48,7 +47,8 @@ CATEGORICAL_ENCODING_MAPPING = {
     'NCAATourneyDetailedResults': ['WLoc'],
     'GameCities': [],
     'Cities': ['City', 'State'],
-    'TeamCoaches': []
+    'TeamCoaches': [],
+    "TeamConferences": ['ConfAbbrev']
 }
     
 class Transformer(BaseTransformer):
