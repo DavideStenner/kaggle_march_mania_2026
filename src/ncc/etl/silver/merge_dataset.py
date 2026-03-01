@@ -81,7 +81,19 @@ def merge_dataset(_dataset_collection: dict[str, pl.DataFrame]) -> pl.DataFrame:
         _dataset_collection['Cities'], 
         on='CityID', how='left'
     ).drop('CityID')
-        
+    
+    # add conference information for winning team
+    columns_teams = ['TeamID', 'ConfAbbrev']
+
+    dataset = dataset.join(
+        _dataset_collection['TeamConferences'].rename({teams_name: f"W{teams_name}" for teams_name in columns_teams}), 
+        on=['Season', 'WTeamID', 'Gender'], how='left'
+    )
+    dataset = dataset.join(
+        _dataset_collection['TeamConferences'].rename({teams_name: f"L{teams_name}" for teams_name in columns_teams}), 
+        on=['Season', 'LTeamID', 'Gender'], how='left'
+    )
+
     # add ID
     dataset = dataset.with_columns(
         pl.concat_str(

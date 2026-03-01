@@ -279,7 +279,13 @@ def get_mteamcoaches(data: pl.DataFrame, gender: str) -> pl.DataFrame:
 
     return data
 
-def get_conferences(data: pl.DataFrame, gender: str) -> pl.DataFrame:
+def get_teamconferences(data: pl.DataFrame, gender: str) -> pl.DataFrame:
+    data = data.with_columns(
+        pl.col('Season').cast(pl.UInt16),
+        pl.col('TeamID').cast(pl.UInt16),
+        pl.col('ConfAbbrev').cast(pl.Utf8),
+        pl.lit(gender).alias('Gender').cast(pl.Utf8)
+    )
     return data
 
 def get_conferencetourneygames(data: pl.DataFrame, gender: str) -> pl.DataFrame:

@@ -30,11 +30,18 @@ CALCULATIONS_LIST = [
     
     #SUPPLEMENT
     ('TeamCoaches', ['M'], get_mteamcoaches),
-    ('TeamConferences', ["M", "W"], get_conferences),
+    ('TeamConferences', ["M", "W"], get_teamconferences),
     
     #not used
     # ('ConferenceTourneyGames', ['M', 'W'], get_conferencetourneygames),
     # ('MasseyOrdinals', ['M', 'W'], get_massey_ordinals),
+    # ('Conferences', [], get_conferences),
+    # ('ConferenceTourneyGames', ['M', 'W'], get_conferencetourneygames),
+    # ('SecondaryTourneyTeams', ['M', 'W'], get_secondarytourneyteams),
+    # ('SecondaryTourneyCompactResults', ['M', 'W'], get_secondarytourneycompactresults),
+    # ('TeamSpellings', ['M', 'W'], get_teamspellings),
+    # ('NCAATourneySlots', ['M', 'W'], get_ncaatourneyslots),
+    # ('NCAATourneySeedRoundSlots', ['M', 'W'], get_ncaatourneyseedroundslots),
 ]
 CATEGORICAL_ENCODING_MAPPING = {
     #SECTION 1 BASICS
