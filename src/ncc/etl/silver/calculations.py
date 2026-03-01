@@ -6,6 +6,9 @@ from ...etl.utils.utils import get_number_of_rows
 
 logger = logging.getLogger(__name__)
 
+RAGULAR_MIN_DAY_NUM, RAGULAR_MAX_DAY_NUM = 0, 132
+NCAA_MIN_DAY_NUM, NCAA_MAX_DAY_NUM = 134, 154
+
 # SECTION 1 BASICS
 # TEAMS
 def get_teams(data: pl.DataFrame, gender: str) -> pl.DataFrame:
@@ -174,6 +177,107 @@ def get_massey_ordinals(data: pl.DataFrame, gender: str) -> pl.DataFrame:
     )
     return data
 
+#END OF UTILS
+
+
+# START OF SUPPLEMENT
+def get_mteamcoaches(data: pl.DataFrame, gender: str) -> pl.DataFrame:
+    data = (
+        data
+        .with_columns(
+            pl.col('Season').cast(pl.UInt16),
+            pl.col('TeamID').cast(pl.UInt16),
+            pl.col('FirstDayNum').cast(pl.UInt8),
+            pl.col('LastDayNum').cast(pl.UInt8),
+            pl.col('CoachName').cast(pl.Utf8),
+            ((pl.col('FirstDayNum') == RAGULAR_MIN_DAY_NUM) & (pl.col('LastDayNum') >= RAGULAR_MAX_DAY_NUM)).cast(pl.Boolean).alias('IsHeadCoach_regular'),
+            #to lag to use as feature
+            ((pl.col('FirstDayNum') == RAGULAR_MIN_DAY_NUM) & (pl.col('LastDayNum') == NCAA_MAX_DAY_NUM)).cast(pl.Boolean).alias('IsFullSeasonCoach'),
+            pl.lit(gender).alias('Gender').cast(pl.Utf8)
+        )
+        .sort(['Season', 'TeamID', 'Gender', 'FirstDayNum'])
+        #todo add consecutive season for same coach
+        .with_columns(
+            (
+                #not full season coach
+                (~pl.col('IsFullSeasonCoach')) |
+                #now coach change from previous season
+                (pl.col('CoachName') != pl.col('CoachName').shift(1)) |
+                #previous season not full season coach
+                (~pl.col('IsFullSeasonCoach').shift(1))
+            )
+            .cum_sum()
+            .over(['TeamID'])
+            .alias('__consecutivegroup__')
+        )
+        .with_columns(
+            pl.when(pl.col('IsFullSeasonCoach'))
+            .then(
+                pl.col('Season').cum_count().over(['TeamID', '__consecutivegroup__'])
+            )
+            .otherwise(0)
+            .alias('ConsecutiveSeasons')
+        )
+        .drop('__consecutivegroup__')
+    )
+    data = (
+        data
+        .group_by(['Season', 'TeamID', 'Gender'])
+        .agg(
+            #NCAA MUST BE SHIFTED
+            (
+                pl.col('CoachName')
+                .n_unique()
+                .cast(pl.UInt8)
+                .alias('NumCoachesPerSeason')  
+            ),
+            pl.col('ConsecutiveSeasons').max(),
+            #REGULAR NOT SHIFTED
+            (
+                pl.col('CoachName')
+                .filter(pl.col('IsHeadCoach_regular'))
+                .n_unique()
+                .cast(pl.UInt8)
+                .alias('NumRegularSeasonCoaches')
+            ),
+            (
+                pl.col('LastDayNum')
+                .filter(pl.col('LastDayNum') < RAGULAR_MAX_DAY_NUM)
+                .min()
+                .cast(pl.UInt8)
+                .alias('RegularCoachChangeDayNum')
+            )
+        )
+        .sort(['Season', 'TeamID', 'Gender'])
+        # shift number of coaches for data leakage prevention, we want to know how many coaches a team had in the previous season, not the current one
+        .with_columns(
+            (
+                pl.col('NumCoachesPerSeason')
+                .shift(1)
+                .over(['TeamID', 'Gender'])
+                .alias('NumCoachesPerSeason_PrevSeason')
+                .cast(pl.UInt8)
+            ),
+            (
+                pl.col('ConsecutiveSeasons')
+                .shift(1)
+                .over(['TeamID', 'Gender'])
+                .alias('ConsecutiveSeasons_PrevSeason')
+                .cast(pl.UInt8)
+            )
+        )
+        .sort(['Season', 'TeamID', 'Gender'])
+        .select(
+            [
+                'Season', 'TeamID', 'Gender', 'NumRegularSeasonCoaches', 
+                'RegularCoachChangeDayNum', 'NumCoachesPerSeason_PrevSeason', 'ConsecutiveSeasons_PrevSeason'
+            ]
+        )
+    )
+    number_num_coaches_per_season_null = data.select(pl.col('NumCoachesPerSeason_PrevSeason').is_null().sum()).item()
+    logger.info(f"Number of null values in NumCoachesPerSeason_PrevSeason filled with standard 1: {number_num_coaches_per_season_null}")
+
+    return data
 
 def get_conferences(data: pl.DataFrame, gender: str) -> pl.DataFrame:
     return data

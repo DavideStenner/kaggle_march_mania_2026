@@ -27,6 +27,10 @@ CALCULATIONS_LIST = [
     #UTILS
     ('GameCities', ["M", "W"], get_gamecities),
     ('Cities', [""], get_cities),
+    
+    #SUPPLEMENT
+    ('TeamCoaches', ['M'], get_mteamcoaches),
+    
     # ('Conferences', [""], get_conferences),
     # ('ConferenceTourneyGames', ['M', 'W'], get_conferencetourneygames),
     # ('GameCities', ['M', 'W'], get_gamecities),
@@ -44,6 +48,7 @@ CATEGORICAL_ENCODING_MAPPING = {
     'NCAATourneyDetailedResults': ['WLoc'],
     'GameCities': [],
     'Cities': ['City', 'State'],
+    'TeamCoaches': []
 }
     
 class Transformer(BaseTransformer):

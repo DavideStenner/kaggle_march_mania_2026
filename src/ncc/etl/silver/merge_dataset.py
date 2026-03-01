@@ -22,6 +22,20 @@ def merge_dataset(_dataset_collection: dict[str, pl.DataFrame]) -> pl.DataFrame:
         on=['Season', 'Gender'], how='left'
     )
     
+    #add coach change information
+    columns_coach = [
+        'TeamID', 'NumRegularSeasonCoaches', 
+        'RegularCoachChangeDayNum', 'NumCoachesPerSeason_PrevSeason', 'ConsecutiveSeasons_PrevSeason'
+    ]
+    
+    dataset = dataset.join(
+        _dataset_collection['TeamCoaches'].rename({coach_name: f"W{coach_name}" for coach_name in columns_coach}), 
+        on=['Season', 'WTeamID', 'Gender'], how='left'
+    )
+    dataset = dataset.join(
+        _dataset_collection['TeamCoaches'].rename({coach_name: f"L{coach_name}" for coach_name in columns_coach}), 
+        on=['Season', 'LTeamID', 'Gender'], how='left'
+    )
     null_dayzero_count = dataset.select(pl.col('DayZero').is_null().sum()).item()
     
     if null_dayzero_count > 0:
