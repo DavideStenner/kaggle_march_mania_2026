@@ -15,12 +15,14 @@ if __name__ == "__main__":
     import argparse
     from ncc.etl.bronze.ingestion import Ingestion
     from ncc.etl.silver.transformer import Transformer
+    from ncc.etl.gold.feature_builder import FeatureBuilder
     
     parser = argparse.ArgumentParser()
 
     parser.add_argument("-e", "--experiment", type=str, required=True, help="Experiment name or ID")
     parser.add_argument("-sb", "--skip_bronze", action="store_true", help="Skip bronze ingestion step")
     parser.add_argument("-ss", "--skip_silver", action="store_true", help="Skip silver transformation step")
+    parser.add_argument("-sg", "--skip_gold", action="store_true", help="Skip gold transformation step")
     
     args = parser.parse_args()
 
@@ -47,4 +49,15 @@ if __name__ == "__main__":
             bronze_folder=os.environ['BRONZE_FOLDER'],
             silver_folder=os.environ['SILVER_FOLDER'],
             category_folder=os.environ['CATEGORY_MAPPER_FOLDER']
+        )
+        
+    if not args.skip_gold:
+        logger.info("Starting gold transformation step")
+        gold_transformer = FeatureBuilder()
+        gold_transformer.process(
+            silver_folder=os.environ['SILVER_FOLDER'],
+            gold_folder=os.path.join(experiment_path, os.environ['GOLD_FOLDER']),
+            strategy=os.getenv("GOLD_STRATEGY", "default"),
+            num_fold=int(os.getenv("NUM_FOLD", "5")),
+            embargo=int(os.getenv("EMBARGO", "1"))
         )
