@@ -49,6 +49,10 @@ def merge_dataset(_dataset_collection: dict[str, pl.DataFrame]) -> pl.DataFrame:
             .cast(pl.Date)
             .alias('GameDate')
         )
+        .with_columns(
+            pl.col('GameDate').dt.weekday().alias('GameWeekday'),
+            pl.col('GameDate').dt.month().alias('GameMonth'),
+        )
         .drop('DayZero')
     )
     

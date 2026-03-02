@@ -203,4 +203,16 @@ class Transformer(BaseTransformer):
         
         self.data_quality_checks(silver_dataset)
         
+        # add target
+        silver_dataset = silver_dataset.with_columns(
+            (
+                pl.col('WTeamID') == pl.min_horizontal('WTeamID', 'LTeamID')
+            )
+            .cast(pl.UInt8)
+            .alias('target')
+        )
+        if silver_dataset['target'].is_null().any():
+            raise ValueError("Target column contains null values. Please check the target creation logic.")
+                
+        logger.info(f"Final silver dataset has {get_number_of_rows(silver_dataset)} rows and {get_number_of_columns(silver_dataset)} columns.")
         silver_dataset.write_parquet(Path(silver_folder) / "silver_dataset.parquet")
