@@ -1,0 +1,44 @@
+import json
+import logging
+import polars as pl
+
+from pathlib import Path
+
+from ncc.etl.gold.transformations.base import BaseGoldTransformation
+
+from ..base.base import BaseFeatureBuilder
+from ..utils.utils import get_number_of_rows, get_number_of_columns
+from .selector import GoldTransformationSelector
+from .kfold import FoldCreator
+
+logger = logging.getLogger(__name__)
+
+class FeatureBuilder(BaseFeatureBuilder):
+    
+    def __init__(self):
+        super().__init__()
+
+    def add_fold(self, silver_dataset: pl.DataFrame, fold_column: str, num_fold: int, embargo: int) -> pl.DataFrame:
+        logger.info(f"Adding fold using '{fold_column}' with {num_fold} folds and embargo of {embargo}.")
+        return FoldCreator.create_fold(data=silver_dataset, time_col=fold_column, embargo=embargo, num_fold=num_fold)
+    
+    def process(self, silver_folder: str, gold_folder: str, strategy: str, num_fold: int, embargo: int) -> None:
+        """Process raw data and return processed DataFrame"""
+        logger.info(f"Processing data with strategy: {strategy}")
+        
+        silver_dataset = pl.read_parquet(Path(silver_folder) / "silver_dataset.parquet")
+        
+        logger.info(f"Silver dataset has {get_number_of_rows(silver_dataset)} rows and {get_number_of_columns(silver_dataset)} columns.")
+        silver_dataset = self.add_fold(silver_dataset, fold_column="Season", num_fold=num_fold, embargo=embargo)
+        
+        transformation_strategy: BaseGoldTransformation = GoldTransformationSelector.get(strategy)
+        
+        gold_dataset, feature_dict = transformation_strategy.process(silver_dataset)
+        
+        logger.info(f"Gold dataset has {get_number_of_rows(gold_dataset)} rows and {get_number_of_columns(gold_dataset)} columns.")
+        
+        gold_dataset.write_parquet(Path(gold_folder) / "gold_dataset.parquet")
+        
+        #save feature dict
+        with open(Path(gold_folder) / "feature_dict.json", "w") as f:
+            json.dump(feature_dict, f, indent=4)
