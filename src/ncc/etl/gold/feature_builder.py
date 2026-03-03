@@ -4,7 +4,7 @@ import polars as pl
 
 from pathlib import Path
 
-from ncc.etl.gold.transformations.base import BaseGoldTransformation
+from ncc.etl.gold.transformations.base import BaseGoldTransformation, FeatureDict
 
 from ..base.base import BaseFeatureBuilder
 from ..utils.utils import get_number_of_rows, get_number_of_columns
@@ -22,6 +22,14 @@ class FeatureBuilder(BaseFeatureBuilder):
         logger.info(f"Adding fold using '{fold_column}' with {num_fold} folds and embargo of {embargo}.")
         return FoldCreator.create_fold(data=silver_dataset, time_col=fold_column, embargo=embargo, num_fold=num_fold)
     
+    def check_no_string(self, df: pl.DataFrame, feature_list: list[str]) -> None:
+        string_columns = [col for col in feature_list if df.schema[col] == pl.Utf8]
+        if string_columns:
+            raise ValueError(f"DataFrame contains string columns: {string_columns}. Please encode them before proceeding.")
+    
+    def check_data_quality(self, df: pl.DataFrame, feature_dict: FeatureDict) -> None:
+        self.check_no_string(df, feature_dict['feature_list'])
+
     def process(self, silver_folder: str, gold_folder: str, strategy: str, num_fold: int, embargo: int) -> None:
         """Process raw data and return processed DataFrame"""
         logger.info(f"Processing data with strategy: {strategy}")
@@ -34,6 +42,8 @@ class FeatureBuilder(BaseFeatureBuilder):
         transformation_strategy: BaseGoldTransformation = GoldTransformationSelector.get(strategy)
         
         gold_dataset, feature_dict = transformation_strategy.process(silver_dataset)
+        
+        self.check_data_quality(silver_dataset, feature_dict)
         
         logger.info(f"Gold dataset has {get_number_of_rows(gold_dataset)} rows and {get_number_of_columns(gold_dataset)} columns.")
         
