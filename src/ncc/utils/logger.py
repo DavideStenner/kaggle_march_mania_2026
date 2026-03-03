@@ -37,3 +37,6 @@ def setup_logger(experiment: Optional[str] = None, filename: Optional[str] = Non
     )
     if int(os.getenv('DEBUG', 0)) == 1:
         logging.getLogger("ncc").setLevel(logging.DEBUG)
+    
+    for unused_logger in ["choreographer", "kaleido"]:
+        logging.getLogger(unused_logger).setLevel(logging.ERROR)
