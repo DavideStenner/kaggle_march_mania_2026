@@ -83,19 +83,60 @@ def get_regularseasondetailedresults(data: pl.DataFrame, gender: str) -> pl.Data
     additional_count_columns = [
         "FGM", "FGA", "FGM3", "FGA3", "FTM", "FTA", "OR", "DR", "Ast", "TO", "Stl", "Blk", "PF"
     ]
-    data = data.with_columns(
-        pl.col('Season').cast(pl.UInt16),
-        pl.col('DayNum').cast(pl.UInt8),
-        pl.col('WTeamID').cast(pl.UInt16),
-        pl.col('WScore').cast(pl.UInt16),
-        pl.col('LTeamID').cast(pl.UInt16),
-        pl.col('LScore').cast(pl.UInt16),
-        pl.col('WLoc').cast(pl.Utf8),
-        pl.col('NumOT').cast(pl.UInt8),
-        pl.lit('Regular').alias('SeasonType').cast(pl.Utf8),
-        pl.lit(gender).alias('Gender').cast(pl.Utf8),
-        *[pl.col("W" + col_name).cast(pl.Int16) for col_name in additional_count_columns],
-        *[pl.col("L" + col_name).cast(pl.Int16) for col_name in additional_count_columns]
+    data = (
+        data
+        #not available for inference
+        .drop(['WLoc'])
+        .with_columns(
+            pl.col('Season').cast(pl.UInt16),
+            pl.col('DayNum').cast(pl.UInt8),
+            pl.col('WTeamID').cast(pl.UInt16),
+            pl.col('WScore').cast(pl.UInt16),
+            pl.col('LTeamID').cast(pl.UInt16),
+            pl.col('LScore').cast(pl.UInt16),
+            pl.col('NumOT').cast(pl.UInt8),
+            pl.lit('Regular').alias('SeasonType').cast(pl.Utf8),
+            pl.lit(gender).alias('Gender').cast(pl.Utf8),
+            *[pl.col("W" + col_name).cast(pl.Int16) for col_name in additional_count_columns],
+            *[pl.col("L" + col_name).cast(pl.Int16) for col_name in additional_count_columns]
+        )
+        #rename from winning losing to team1, team2 as 
+        #competition logic require
+        .with_columns(
+            pl.min_horizontal('WTeamID', 'LTeamID').alias('lower_team_TeamID'),
+            pl.max_horizontal('WTeamID', 'LTeamID').alias('upper_team_TeamID')
+        )
+        #TO DO ADD AUGMENTATION BY SWAPPING TEAM ID
+        .with_columns(
+            # check lower team information
+            [
+                pl.when(pl.col('WTeamID') == pl.col('lower_team_TeamID'))
+                .then(pl.col("W" + col_name))
+                .otherwise(pl.col("L" + col_name))
+                .alias('lower_' + col_name)
+                for col_name in additional_count_columns + ['Score']
+            ] +
+            [
+                pl.when(pl.col('WTeamID') == pl.col('upper_team_TeamID'))
+                .then(pl.col("W" + col_name))
+                .otherwise(pl.col("L" + col_name))
+                .alias('upper_' + col_name)
+                for col_name in additional_count_columns + ['Score']
+            ]
+        )
+        # add target
+        .with_columns(
+            (
+                pl.col('WTeamID') == pl.col('lower_team_TeamID')
+            )
+            .cast(pl.UInt8)
+            .alias('target')
+        )
+        .drop(
+            ['WTeamID', 'LTeamID', 'WScore', 'LScore'] +
+            ["W" + col_name for col_name in additional_count_columns] +
+            ["L" + col_name for col_name in additional_count_columns]
+        )
     )
     return data
 
@@ -104,23 +145,64 @@ def get_ncaatourneydetailedresults(data: pl.DataFrame, gender: str) -> pl.DataFr
     additional_count_columns = [
         "FGM", "FGA", "FGM3", "FGA3", "FTM", "FTA", "OR", "DR", "Ast", "TO", "Stl", "Blk", "PF"
     ]
-    data = data.with_columns(
-        pl.col('Season').cast(pl.UInt16),
-        pl.col('DayNum').cast(pl.UInt8),
-        pl.col('WTeamID').cast(pl.UInt16),
-        pl.col('WScore').cast(pl.UInt16),
-        pl.col('LTeamID').cast(pl.UInt16),
-        pl.col('LScore').cast(pl.UInt16),
-        pl.col('WLoc').cast(pl.Utf8),
-        pl.col('NumOT').cast(pl.UInt8),
-        pl.lit('NCAA').alias('SeasonType').cast(pl.Utf8),
-        pl.lit(gender).alias('Gender').cast(pl.Utf8),
-        *[pl.col("W" + col_name).cast(pl.Int16) for col_name in additional_count_columns],
-        *[pl.col("L" + col_name).cast(pl.Int16) for col_name in additional_count_columns]
+    data = (
+        data
+        .drop(['WLoc'])
+        .with_columns(
+            pl.col('Season').cast(pl.UInt16),
+            pl.col('DayNum').cast(pl.UInt8),
+            pl.col('WTeamID').cast(pl.UInt16),
+            pl.col('WScore').cast(pl.UInt16),
+            pl.col('LTeamID').cast(pl.UInt16),
+            pl.col('LScore').cast(pl.UInt16),
+            pl.col('NumOT').cast(pl.UInt8),
+            pl.lit('NCAA').alias('SeasonType').cast(pl.Utf8),
+            pl.lit(gender).alias('Gender').cast(pl.Utf8),
+            *[pl.col("W" + col_name).cast(pl.Int16) for col_name in additional_count_columns],
+            *[pl.col("L" + col_name).cast(pl.Int16) for col_name in additional_count_columns]
+        )
+        #rename from winning losing to team1, team2 as 
+        #competition logic require
+        .with_columns(
+            pl.min_horizontal('WTeamID', 'LTeamID').alias('lower_team_TeamID'),
+            pl.max_horizontal('WTeamID', 'LTeamID').alias('upper_team_TeamID')
+        )
+        #TO DO ADD AUGMENTATION BY SWAPPING TEAM ID
+        .with_columns(
+            # check lower team information
+            [
+                pl.when(pl.col('WTeamID') == pl.col('lower_team_TeamID'))
+                .then(pl.col("W" + col_name))
+                .otherwise(pl.col("L" + col_name))
+                .alias('lower_' + col_name)
+                for col_name in additional_count_columns + ['Score']
+            ] +
+            [
+                pl.when(pl.col('WTeamID') == pl.col('upper_team_TeamID'))
+                .then(pl.col("W" + col_name))
+                .otherwise(pl.col("L" + col_name))
+                .alias('upper_' + col_name)
+                for col_name in additional_count_columns + ['Score']
+            ]
+        )
+        # add target
+        .with_columns(
+            (
+                pl.col('WTeamID') == pl.col('lower_team_TeamID')
+            )
+            .cast(pl.UInt8)
+            .alias('target')
+        )
+        .drop(
+            ['WTeamID', 'LTeamID', 'WScore', 'LScore'] +
+            ["W" + col_name for col_name in additional_count_columns] +
+            ["L" + col_name for col_name in additional_count_columns]
+        )
     )
     return data
 # NCAATourneyCompactResults
 def get_ncaatourneycompactresults(data: pl.DataFrame, gender: str) -> pl.DataFrame:
+    raise NotImplementedError("NCAATourneyCompactResults is not implemented yet as it is not used in the current feature set.")
     data = data.with_columns(
         pl.col('Season').cast(pl.UInt16),
         pl.col('DayNum').cast(pl.UInt8),
@@ -152,6 +234,11 @@ def get_gamecities(data: pl.DataFrame, gender: str) -> pl.DataFrame:
             pl.col('CityID').cast(pl.UInt16),
             pl.lit(gender).alias('Gender').cast(pl.Utf8)
         )
+        .with_columns(
+            pl.min_horizontal('WTeamID', 'LTeamID').alias('lower_team_TeamID'),
+            pl.max_horizontal('WTeamID', 'LTeamID').alias('upper_team_TeamID')
+        )
+        .drop(['WTeamID', 'LTeamID'])
         .rename({'CRType': 'SeasonType'})
     )
     logger.info(f"Filtered only Regular and NCAA games {starting_rows - get_number_of_rows(data)} rows removed.")
@@ -289,13 +376,20 @@ def get_teamconferences(data: pl.DataFrame, gender: str) -> pl.DataFrame:
     return data
 
 def get_conferencetourneygames(data: pl.DataFrame, gender: str) -> pl.DataFrame:
-    data = data.with_columns(
-        pl.col('Season').cast(pl.UInt16),
-        pl.col('ConfAbbrev').cast(pl.Utf8),
-        pl.col('DayNum').cast(pl.UInt8),
-        pl.col('WTeamID').cast(pl.UInt16),
-        pl.col('LTeamID').cast(pl.UInt16),
-        pl.lit(gender).alias('Gender').cast(pl.Utf8)
+    data = (
+        data.with_columns(
+            pl.col('Season').cast(pl.UInt16),
+            pl.col('ConfAbbrev').cast(pl.Utf8),
+            pl.col('DayNum').cast(pl.UInt8),
+            pl.col('WTeamID').cast(pl.UInt16),
+            pl.col('LTeamID').cast(pl.UInt16),
+            pl.lit(gender).alias('Gender').cast(pl.Utf8)
+        )
+        .with_columns(
+            pl.min_horizontal('WTeamID', 'LTeamID').alias('lower_team_TeamID'),
+            pl.max_horizontal('WTeamID', 'LTeamID').alias('upper_team_TeamID')
+        )
+        .drop(['WTeamID', 'LTeamID'])
     )
     return data
 

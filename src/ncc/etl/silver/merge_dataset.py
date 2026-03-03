@@ -29,12 +29,12 @@ def merge_dataset(_dataset_collection: dict[str, pl.DataFrame]) -> pl.DataFrame:
     ]
     
     dataset = dataset.join(
-        _dataset_collection['TeamCoaches'].rename({coach_name: f"W{coach_name}" for coach_name in columns_coach}), 
-        on=['Season', 'WTeamID', 'Gender'], how='left'
+        _dataset_collection['TeamCoaches'].rename({coach_name: f"upper_team_{coach_name}" for coach_name in columns_coach}), 
+        on=['Season', 'upper_team_TeamID', 'Gender'], how='left'
     )
     dataset = dataset.join(
-        _dataset_collection['TeamCoaches'].rename({coach_name: f"L{coach_name}" for coach_name in columns_coach}), 
-        on=['Season', 'LTeamID', 'Gender'], how='left'
+        _dataset_collection['TeamCoaches'].rename({coach_name: f"lower_team_{coach_name}" for coach_name in columns_coach}), 
+        on=['Season', 'lower_team_TeamID', 'Gender'], how='left'
     )
     null_dayzero_count = dataset.select(pl.col('DayZero').is_null().sum()).item()
     
@@ -60,19 +60,19 @@ def merge_dataset(_dataset_collection: dict[str, pl.DataFrame]) -> pl.DataFrame:
     columns_teams = ['TeamID', 'TeamName', 'FirstD1Season', 'LastD1Season']
     
     dataset = dataset.join(
-        _dataset_collection['Teams'].rename({teams_name: f"W{teams_name}" for teams_name in columns_teams}), 
-        on=['WTeamID', 'Gender'], how='left'
+        _dataset_collection['Teams'].rename({teams_name: f"upper_team_{teams_name}" for teams_name in columns_teams}), 
+        on=['upper_team_TeamID', 'Gender'], how='left'
     )
     dataset = dataset.join(
-        _dataset_collection['Teams'].rename({teams_name: f"L{teams_name}" for teams_name in columns_teams}), 
-        on=['LTeamID', 'Gender'], how='left'
+        _dataset_collection['Teams'].rename({teams_name: f"lower_team_{teams_name}" for teams_name in columns_teams}), 
+        on=['lower_team_TeamID', 'Gender'], how='left'
     )
     # add game city information
     dataset = (
         dataset
         .join(
             _dataset_collection['GameCities'], 
-            on=['Season', 'DayNum', 'WTeamID', 'LTeamID', 'SeasonType', 'Gender'], how='left'
+            on=['Season', 'DayNum', 'upper_team_TeamID', 'lower_team_TeamID', 'SeasonType', 'Gender'], how='left'
         )
     )
     null_cityid_count = dataset.select(pl.col('CityID').is_null().sum()).item()
@@ -90,12 +90,12 @@ def merge_dataset(_dataset_collection: dict[str, pl.DataFrame]) -> pl.DataFrame:
     columns_teams = ['TeamID', 'ConfAbbrev']
 
     dataset = dataset.join(
-        _dataset_collection['TeamConferences'].rename({teams_name: f"W{teams_name}" for teams_name in columns_teams}), 
-        on=['Season', 'WTeamID', 'Gender'], how='left'
+        _dataset_collection['TeamConferences'].rename({teams_name: f"upper_team_{teams_name}" for teams_name in columns_teams}), 
+        on=['Season', 'upper_team_TeamID', 'Gender'], how='left'
     )
     dataset = dataset.join(
-        _dataset_collection['TeamConferences'].rename({teams_name: f"L{teams_name}" for teams_name in columns_teams}), 
-        on=['Season', 'LTeamID', 'Gender'], how='left'
+        _dataset_collection['TeamConferences'].rename({teams_name: f"lower_team_{teams_name}" for teams_name in columns_teams}), 
+        on=['Season', 'lower_team_TeamID', 'Gender'], how='left'
     )
 
     # add ID
@@ -103,8 +103,8 @@ def merge_dataset(_dataset_collection: dict[str, pl.DataFrame]) -> pl.DataFrame:
         pl.concat_str(
             [
                 pl.col('Season').cast(pl.Utf8),
-                pl.col('WTeamID').cast(pl.Utf8),
-                pl.col('LTeamID').cast(pl.Utf8),
+                pl.col('lower_team_TeamID').cast(pl.Utf8),
+                pl.col('upper_team_TeamID').cast(pl.Utf8),
             ], 
             separator="_"
         ).alias('ID').cast(pl.Utf8)
