@@ -146,7 +146,14 @@ class FoldCreator:
             )
             .drop([f'fold_{x}' for x in range(num_fold)])
             .drop(time_col+"_idx")
-        )    
+        )
+        min_time = data_time[time_col].min()
+        max_time = data_time[time_col].max()
+        
+        logger.info(
+            f"Created {num_fold} folds with embargo of {embargo} on time column '{time_col}'. "
+            f"Time range in data: [{min_time} → {max_time}]"
+        )
         for fold_ in range(num_fold):
             fold_data = data_time.with_columns(
                 (
@@ -156,8 +163,26 @@ class FoldCreator:
             )
             min_valid_time = fold_data.filter(pl.col('fold_info')=='v')[time_col].min()
             max_valid_time = fold_data.filter(pl.col('fold_info')=='v')[time_col].max()
-            logger.info(f"Fold {fold_}: Valid time range: {min_valid_time} - {max_valid_time}")
-        
+            
+            min_train_time = (
+                fold_data
+                .filter(pl.col('fold_info')=='t')
+                # get the max time in the train split that is less than the min valid time, to check the embargo
+                .filter(pl.col(time_col) < min_valid_time)
+            )[time_col].max()
+            
+            max_train_time = (
+                fold_data
+                .filter(pl.col('fold_info')=='t')
+                # get the min time in the train split that is greater than the max valid time, to check the embargo
+                .filter(pl.col(time_col) > max_valid_time)
+            )[time_col].min()
+            
+            logger.info(
+                f"Fold {fold_} | Validation: [{min_valid_time} → {max_valid_time}] "
+                f"| Embargo check → train_before={min_train_time}, train_after={max_train_time}"
+            )
+            
         data = data.join(data_time.select([time_col, 'fold_info']), on=time_col, how='left')
         
         if data['fold_info'].is_null().any():
