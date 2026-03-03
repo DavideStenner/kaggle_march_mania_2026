@@ -26,11 +26,11 @@ class DefaultTransformation(BaseGoldTransformation):
     
     def select_features(self, df: pl.DataFrame) -> pl.DataFrame:
         logger.info("Applying default feature selection (all features)")
-        return df.select(FEATURE_LIST + ['target', 'ID'])
+        return df.select(FEATURE_LIST + ['target', 'ID', 'fold_info'])
     
     def process(self, df: pl.DataFrame) -> tuple[pl.DataFrame, FeatureDict]:
         logger.info("Processing data with default transformation")
         df = self.engineer_features(df)
         df = self.select_features(df)
         
-        return df, {'feature_list': FEATURE_LIST, 'categorical_list': CATEGORICAL_LIST, 'target_list': ['target'], 'index_col': 'ID'}
+        return df, {'feature_list': FEATURE_LIST, 'categorical_list': CATEGORICAL_LIST, 'target_list': ['target'], 'index_col': 'ID', 'fold_col': 'fold_info'}

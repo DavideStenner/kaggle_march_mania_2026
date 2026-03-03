@@ -7,6 +7,7 @@ class FeatureDict(TypedDict):
     categorical_list: list[str]
     target_list: list[str]
     index_col: str
+    fold_col: str
     
 class BaseGoldTransformation(ABC):
     """Base class for gold layer transformations"""
