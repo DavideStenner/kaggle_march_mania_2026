@@ -8,7 +8,7 @@ CATEGORICAL_LIST = ['Gender', 'City', 'State', "upper_team_ConfAbbrev", "lower_t
 FEATURE_LIST = [
     "DayNum", "Gender", 
     "lower_FGM", "lower_FGA", "lower_FGM3", "lower_FGA3", "lower_FTM", "lower_FTA", "lower_OR", 
-    "lower_DR", "lower_Ast", "lower_TO", "lower_Stl", "lower_Blk", "lower_PF", "lower_Score", "upper_FGM", 
+    "lower_DR", "lower_Ast", "lower_TO", "lower_Stl", "lower_Blk", "lower_PF", "upper_FGM", 
     "upper_FGA", "upper_FGM3", "upper_FGA3", "upper_FTM", "upper_FTA", "upper_OR", "upper_DR", "upper_Ast", 
     "upper_TO", "upper_Stl", "upper_Blk", "upper_PF", "upper_team_NumRegularSeasonCoaches", 
     "upper_team_RegularCoachChangeDayNum", "upper_team_NumCoachesPerSeason_PrevSeason", "upper_team_ConsecutiveSeasons_PrevSeason", 
