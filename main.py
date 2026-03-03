@@ -19,6 +19,7 @@ class Orchestrator:
     script_mapping: dict[str, str] = {
         "create_experiment": "scripts/create_experiment.py",
         "ingestion": "scripts/etl.py",
+        "train": "scripts/train.py",
     }
 
     def __init__(self, experiment: str):
@@ -78,6 +79,14 @@ class Orchestrator:
             *args_etl
         )
 
+        self.run_step(
+            "train",
+            "-m", os.getenv("MODEL_NAME", "lightgbm"),
+            "-p", os.getenv("MODEL_PARAMS_PATH", "params/lightgbm_params.json"),
+            "-nf", os.getenv("N_FOLD", "5"),
+            "-le", os.getenv("LOG_EVALUATION", "10"),
+            "-me", os.getenv("METRIC", "binary")
+        )
 
 def main():
     parser = argparse.ArgumentParser()
