@@ -109,6 +109,10 @@ def merge_dataset(_dataset_collection: dict[str, pl.DataFrame]) -> pl.DataFrame:
             separator="_"
         ).alias('ID').cast(pl.Utf8)
     )
+    #map Gender
+    dataset = dataset.with_columns(
+        pl.col('Gender').replace({'M': 0, 'W': 1}).cast(pl.UInt8).alias('Gender')
+    )
     ending_rows = get_number_of_rows(dataset)
     logger.info(
         "After adding ID, the dataset has {} fewer rows and {} columns.".format(
