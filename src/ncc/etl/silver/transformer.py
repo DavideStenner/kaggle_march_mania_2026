@@ -48,10 +48,10 @@ CATEGORICAL_ENCODING_MAPPING = {
     'Teams': ['TeamName'],
     'NCAATourneySeeds': [],
     'Seasons': [],
-    'RegularSeasonCompactResults': ['WLoc'],
-    'NCAATourneyCompactResults': ['WLoc'],
-    'RegularSeasonDetailedResults': ['WLoc'],
-    'NCAATourneyDetailedResults': ['WLoc'],
+    'RegularSeasonCompactResults': [],
+    'NCAATourneyCompactResults': [],
+    'RegularSeasonDetailedResults': [],
+    'NCAATourneyDetailedResults': [],
     'GameCities': [],
     'Cities': ['City', 'State'],
     'TeamCoaches': [],
@@ -204,13 +204,6 @@ class Transformer(BaseTransformer):
         self.data_quality_checks(silver_dataset)
         
         # add target
-        silver_dataset = silver_dataset.with_columns(
-            (
-                pl.col('WTeamID') == pl.min_horizontal('WTeamID', 'LTeamID')
-            )
-            .cast(pl.UInt8)
-            .alias('target')
-        )
         if silver_dataset['target'].is_null().any():
             raise ValueError("Target column contains null values. Please check the target creation logic.")
                 
