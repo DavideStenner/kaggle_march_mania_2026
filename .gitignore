@@ -12,3 +12,4 @@ data/*/*
 data/*zip
 !data/*/.gitkeep
 !data/.gitkeep
+params/*.json
