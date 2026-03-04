@@ -85,7 +85,6 @@ class Orchestrator:
             "-p", os.getenv("MODEL_PARAMS_PATH", "params/lightgbm_params.json"),
             "-nf", os.getenv("N_FOLD", "5"),
             "-le", os.getenv("LOG_EVALUATION", "10"),
-            "-me", os.getenv("METRIC", "binary")
         )
 
 def main():

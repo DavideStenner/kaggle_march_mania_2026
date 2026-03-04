@@ -49,7 +49,6 @@ if __name__ == "__main__":
     logger.info(f"Starting training pipeline for experiment: {args.experiment}")
     logger.info(f"Model: {args.model}")
     logger.info(f"Number of folds: {args.n_fold}")
-    logger.info(f"Evaluation metric: {args.metric}")
     
     # Initialize and run trainer
     trainer = Trainer(
