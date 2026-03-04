@@ -1,7 +1,6 @@
 import os
 import json
 import logging
-from typing import Dict, Any
 
 from .model_factory import ModelFactory
 from .explainer import Explainer
@@ -20,7 +19,6 @@ class Trainer:
         n_fold: int,
         log_evaluation: int,
         experiment_path: str,
-        metric: str
     ):
         """
         Initialize the trainer.

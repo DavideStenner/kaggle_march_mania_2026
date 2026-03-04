@@ -21,7 +21,6 @@ if __name__ == "__main__":
     parser.add_argument("-p", "--params", type=str, required=True, help="Path to model parameters JSON file")
     parser.add_argument("-nf", "--n_fold", type=int, default=5, help="Number of cross-validation folds (default: 5)")
     parser.add_argument("-le", "--log_evaluation", type=int, default=50, help="Logging evaluation interval (default: 50)")
-    parser.add_argument("-me", "--metric", type=str, default="binary_logloss", help="Evaluation metric (default: binary_logloss)")
     
     args = parser.parse_args()
 
@@ -59,7 +58,6 @@ if __name__ == "__main__":
         n_fold=args.n_fold,
         log_evaluation=args.log_evaluation,
         experiment_path=experiment_path,
-        metric=args.metric
     )
     
     trainer.run(
