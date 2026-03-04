@@ -101,6 +101,7 @@ def main():
         logging.getLogger(__name__).setLevel(logging.DEBUG)
 
     logger.info(f"Starting orchestration for experiment: {experiment}")
+    logger.info(f"On stage {os.getenv('PROJECT_STAGE', 'stage_2')}")
     
     orchestrator = Orchestrator(experiment)
     orchestrator.run()

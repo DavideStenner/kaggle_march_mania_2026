@@ -4,17 +4,16 @@ from .base import BaseGoldTransformation, FeatureDict
 
 logger = logging.getLogger(__name__)
 
-CATEGORICAL_LIST = ['Gender', 'City', 'State', "upper_team_ConfAbbrev", "lower_team_ConfAbbrev"]
+CATEGORICAL_LIST = ['Gender']#, "upper_team_ConfAbbrev", "lower_team_ConfAbbrev"]
 FEATURE_LIST = [
-    "DayNum", "Gender", 
+    "Gender", 
     "lower_FGM", "lower_FGA", "lower_FGM3", "lower_FGA3", "lower_FTM", "lower_FTA", "lower_OR", 
     "lower_DR", "lower_Ast", "lower_TO", "lower_Stl", "lower_Blk", "lower_PF", "upper_FGM", 
     "upper_FGA", "upper_FGM3", "upper_FGA3", "upper_FTM", "upper_FTA", "upper_OR", "upper_DR", "upper_Ast", 
     "upper_TO", "upper_Stl", "upper_Blk", "upper_PF", "upper_team_NumRegularSeasonCoaches", 
     "upper_team_RegularCoachChangeDayNum", "upper_team_NumCoachesPerSeason_PrevSeason", "upper_team_ConsecutiveSeasons_PrevSeason", 
     "lower_team_NumRegularSeasonCoaches", "lower_team_RegularCoachChangeDayNum", "lower_team_NumCoachesPerSeason_PrevSeason", 
-    "lower_team_ConsecutiveSeasons_PrevSeason", "GameWeekday", "GameMonth", 
-    "City", "State", "upper_team_ConfAbbrev", "lower_team_ConfAbbrev",
+    "lower_team_ConsecutiveSeasons_PrevSeason"#, "upper_team_ConfAbbrev", "lower_team_ConfAbbrev",
 ]
 
 class DefaultTransformation(BaseGoldTransformation):
@@ -26,7 +25,7 @@ class DefaultTransformation(BaseGoldTransformation):
     
     def select_features(self, df: pl.DataFrame) -> pl.DataFrame:
         logger.info("Applying default feature selection (all features)")
-        return df.select(FEATURE_LIST + ['target', 'ID', 'fold_info'])
+        return df.select(FEATURE_LIST + ['target', 'ID', 'train_stage', 'fold_info'])
     
     def process(self, df: pl.DataFrame) -> tuple[pl.DataFrame, FeatureDict]:
         logger.info("Processing data with default transformation")

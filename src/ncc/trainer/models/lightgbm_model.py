@@ -73,14 +73,14 @@ class LightGBMModel(BaseModel):
             train_filtered = fold_data.filter(
                 (pl.col('current_fold') == 't')
             )
-            test_filtered = fold_data.filter(
+            valid_filtered = fold_data.filter(
                 (pl.col('current_fold') == 'v')
             )
             
             train_rows = train_filtered.select(pl.count()).collect().item()
-            test_rows = test_filtered.select(pl.count()).collect().item()
+            valid_rows = valid_filtered.select(pl.count()).collect().item()
             
-            logger.info(f'{train_rows} train rows; {test_rows} test rows; {len(self.feature_dict["feature_list"])} feature')
+            logger.info(f'{train_rows} train rows; {valid_rows} valid rows; {len(self.feature_dict["feature_list"])} feature')
             
             if self.feature_dict['index_col'] in self.feature_dict['feature_list']:
                 raise ValueError(f"Index column '{self.feature_dict['index_col']}' should not be in feature list.")
@@ -95,20 +95,21 @@ class LightGBMModel(BaseModel):
                 categorical_feature=self.feature_dict['categorical_list']
             )
             
-            test_matrix = lgb.Dataset(
-                data=test_filtered.select(self.feature_dict['feature_list']).collect().to_numpy(),
-                label=test_filtered.select(self.feature_dict['target_list']).collect().to_numpy().reshape((-1)),
+            valid_matrix = lgb.Dataset(
+                data=valid_filtered.select(self.feature_dict['feature_list']).collect().to_numpy(),
+                label=valid_filtered.select(self.feature_dict['target_list']).collect().to_numpy().reshape((-1)),
                 feature_name=self.feature_dict['feature_list'],
                 categorical_feature=self.feature_dict['categorical_list']
             )
-            
+            valid_sets = [valid_matrix]
+            valid_names = ['valid']
             logger.info('Start training')
             model = lgb.train(
                 params=self.params,
                 train_set=train_matrix, 
                 num_boost_round=self.n_round,
-                valid_sets=[test_matrix],
-                valid_names=['valid'],
+                valid_sets=valid_sets,
+                valid_names=valid_names,
                 callbacks=callbacks_list,
                 feval=brier_score
             )
@@ -123,7 +124,8 @@ class LightGBMModel(BaseModel):
             self.model_list.append(model)
             self.progress_list.append(progress)
 
-            del train_matrix, test_matrix
+            del train_matrix, valid_matrix
+            
             
             _ = gc.collect()
     
