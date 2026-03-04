@@ -2,14 +2,22 @@ import gc
 import os
 import json
 import logging
-from typing import Any
 
 import lightgbm as lgb
+import numpy as np
 import polars as pl
 
 from .base_model import BaseModel
 
+from typing import Any
+from numpy.typing import NDArray
+
 logger = logging.getLogger(__name__)
+
+def brier_score(preds: NDArray[np.float64], train_data: lgb.Dataset):
+    labels: NDArray[np.float64] = train_data.get_label() #type: ignore
+    brier_score = np.sqrt(np.mean((preds - labels) ** 2))
+    return 'brier_score', brier_score, False  # False = lower is better
 
 class LightGBMModel(BaseModel):
     progress_list: list[dict]
@@ -102,6 +110,7 @@ class LightGBMModel(BaseModel):
                 valid_sets=[test_matrix],
                 valid_names=['valid'],
                 callbacks=callbacks_list,
+                feval=brier_score
             )
 
             model.save_model(

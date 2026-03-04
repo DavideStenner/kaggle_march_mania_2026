@@ -38,7 +38,7 @@ class Trainer:
         self.n_fold = n_fold
         self.log_evaluation = log_evaluation
         self.experiment_path = experiment_path
-        self.metric = params_model['metric']
+        self.metric = 'brier_score'
         
         # Create necessary directories
         logger.info(f"Trainer initialized with model: {model_name}")

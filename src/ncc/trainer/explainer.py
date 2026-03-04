@@ -105,7 +105,7 @@ class Explainer:
         
         top_progress_df = (
             progress_df
-            .sort(pl.col(f"average_{metric}"), descending=True)
+            .sort(pl.col(f"average_{metric}"), descending=False)
             #select top
             .head(1)
         )
