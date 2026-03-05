@@ -1,4 +1,5 @@
 import logging
+import os
 
 import numpy as np
 import polars as pl
@@ -100,8 +101,18 @@ class FoldCreator:
         #sort values and create integer index for fold split
         time_col_mapper = {time: idx for idx, time in enumerate(sorted(data[time_col].unique().to_list()))}
 
+        if os.environ['PROJECT_STAGE'] == 'stage_1':
+            logger.info("Creating folds with embargo for stage 1")
+            data_time = data.filter(pl.col('train_stage') == 'train')
+        
+        elif os.environ['PROJECT_STAGE'] == 'stage_2':
+            logger.info("Creating folds with embargo for stage 2")
+            raise NotImplementedError
+        else:
+            data_time = data
+            
         data_time = (
-            data
+            data_time
             .select(time_col)
             .with_columns(
                 pl.col(time_col).replace(time_col_mapper).alias(time_col+"_idx")
@@ -185,7 +196,7 @@ class FoldCreator:
             
         data = data.join(data_time.select([time_col, 'fold_info']), on=time_col, how='left')
         
-        if data['fold_info'].is_null().any():
+        if data.filter(pl.col('train_stage')=='train').filter(pl.col('fold_info').is_null()).height > 0:
             raise ValueError("Some rows in the data do not have fold information after the join. Please check the time column and fold creation logic.")
         
         return data

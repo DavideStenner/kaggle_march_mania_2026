@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import polars as pl
 
 from pathlib import Path
@@ -200,6 +201,32 @@ class Transformer(BaseTransformer):
             )
         
         silver_dataset = merge_dataset(self._dataset_collection)
+        
+        if os.environ['PROJECT_STAGE'] == 'stage_1':
+            logger.info("Project stage is stage_1 - assigning train_stage based on Season and DayNum for stage_1")
+            silver_dataset = silver_dataset.with_columns(
+                (
+                    pl.when(
+                        (pl.col('Season')>=2022) & (pl.col('Season')<=2025) & 
+                        #https://www.kaggle.com/competitions/march-machine-learning-mania-2026/discussion/679553
+                        (pl.col('DayNum')>=136) 
+                        & (pl.col('SeasonType') == 'NCAA')
+                    )
+                    .then(pl.lit('test'))
+                    .when(
+                        (pl.col('Season')<=2021)
+                    )
+                    .then(pl.lit('train'))
+                    .otherwise(pl.lit('__skip__'))
+                    .alias('train_stage')
+                )
+            )
+            
+        elif os.environ['PROJECT_STAGE'] == 'stage_2':
+            raise NotImplementedError
+        
+        else:
+            raise ValueError(f"Invalid PROJECT_STAGE: {os.environ['PROJECT_STAGE']}")
         
         self.data_quality_checks(silver_dataset)
         

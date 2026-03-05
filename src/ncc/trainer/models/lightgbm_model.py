@@ -34,7 +34,15 @@ class LightGBMModel(BaseModel):
         self.model_list = []
         
     def access_fold(self, gold_path: str, fold_: int) -> pl.LazyFrame:
-        fold_data = pl.scan_parquet(gold_path)
+        if os.environ['PROJECT_STAGE'] == 'stage_1':
+            logger.info("Accessing fold data for stage 1")
+            fold_data = pl.scan_parquet(gold_path).filter(pl.col('train_stage') == 'train')
+            
+        elif os.environ['PROJECT_STAGE'] == 'stage_2':
+            raise NotImplementedError
+        
+        else:
+            raise ValueError(f"Invalid PROJECT_STAGE: {os.environ['PROJECT_STAGE']}") 
         
         fold_data = fold_data.with_columns(
             (
@@ -103,6 +111,20 @@ class LightGBMModel(BaseModel):
             )
             valid_sets = [valid_matrix]
             valid_names = ['valid']
+            
+            if os.environ['PROJECT_STAGE'] == 'stage_1':
+                logger.info("Loading test data for stage 1")
+                test_data = pl.scan_parquet(gold_path).filter(pl.col('train_stage') == 'test')
+
+                test_matrix = lgb.Dataset(
+                    data=test_data.select(self.feature_dict['feature_list']).collect().to_numpy(),
+                    label=test_data.select(self.feature_dict['target_list']).collect().to_numpy().reshape((-1)),
+                    feature_name=self.feature_dict['feature_list'],
+                    categorical_feature=self.feature_dict['categorical_list']
+                )
+                valid_sets.append(test_matrix)
+                valid_names.append('test')
+
             logger.info('Start training')
             model = lgb.train(
                 params=self.params,
@@ -126,6 +148,8 @@ class LightGBMModel(BaseModel):
 
             del train_matrix, valid_matrix
             
+            if os.environ['PROJECT_STAGE'] == 'stage_1':
+                del test_matrix #type: ignore
             
             _ = gc.collect()
     
