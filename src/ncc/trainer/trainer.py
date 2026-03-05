@@ -41,6 +41,9 @@ class Trainer:
         # Create necessary directories
         logger.info(f"Trainer initialized with model: {model_name}")
         
+        with open(os.path.join(experiment_path, 'models', 'params_model.json'), 'w') as f:
+            json.dump(params_model, f, indent=4)
+            
     def run(self, gold_path: str, feature_info_path: str) -> None:
         """
         Run the complete training pipeline.
