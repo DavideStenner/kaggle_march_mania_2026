@@ -209,8 +209,8 @@ class Transformer(BaseTransformer):
                     pl.when(
                         (pl.col('Season')>=2022) & (pl.col('Season')<=2025) & 
                         #https://www.kaggle.com/competitions/march-machine-learning-mania-2026/discussion/679553
-                        (pl.col('DayNum')>=136) 
-                        & (pl.col('SeasonType') == 'NCAA')
+                        (pl.col('DayNum')>=136) & 
+                        (pl.col('SeasonType') == 'NCAA')
                     )
                     .then(pl.lit('test'))
                     .when(
