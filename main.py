@@ -94,6 +94,9 @@ def main():
 
     experiment = args.experiment
 
+    os.makedirs(os.path.join('experiments', experiment), exist_ok=True)
+    os.makedirs(os.path.join('experiments', experiment, 'logs'), exist_ok=True)
+
     setup_logger(experiment, "orchestrator.log")
 
     if os.getenv("DEBUG", "0") == "1":
