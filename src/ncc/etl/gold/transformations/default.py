@@ -4,32 +4,175 @@ from .base import BaseGoldTransformation, FeatureDict
 
 logger = logging.getLogger(__name__)
 
-CATEGORICAL_LIST = ['Gender']#, "upper_team_ConfAbbrev", "lower_team_ConfAbbrev"]
+CATEGORICAL_LIST = ['Gender', "upper_team_ConfAbbrev", "lower_team_ConfAbbrev"]
 FEATURE_LIST = [
-    "Gender", 
-    "lower_FGM", "lower_FGA", "lower_FGM3", "lower_FGA3", "lower_FTM", "lower_FTA", "lower_OR", 
-    "lower_DR", "lower_Ast", "lower_TO", "lower_Stl", "lower_Blk", "lower_PF", "upper_FGM", 
-    "upper_FGA", "upper_FGM3", "upper_FGA3", "upper_FTM", "upper_FTA", "upper_OR", "upper_DR", "upper_Ast", 
-    "upper_TO", "upper_Stl", "upper_Blk", "upper_PF", "upper_team_NumRegularSeasonCoaches", 
-    "upper_team_RegularCoachChangeDayNum", "upper_team_NumCoachesPerSeason_PrevSeason", "upper_team_ConsecutiveSeasons_PrevSeason", 
+    "Gender",
+    "upper_team_ConsecutiveSeasons_PrevSeason", 
     "lower_team_NumRegularSeasonCoaches", "lower_team_RegularCoachChangeDayNum", "lower_team_NumCoachesPerSeason_PrevSeason", 
-    "lower_team_ConsecutiveSeasons_PrevSeason"#, "upper_team_ConfAbbrev", "lower_team_ConfAbbrev",
+    "lower_team_ConsecutiveSeasons_PrevSeason", "upper_team_ConfAbbrev", "lower_team_ConfAbbrev",
 ]
+BASE_STAT_COLUMNS = ["FGM", "FGA", "FGM3", "FGA3", "FTM", "FTA", "OR", "DR", "Ast", "TO", "Stl", "Blk", "PF", "Score"]
+STAT_COLUMNS = BASE_STAT_COLUMNS + ["gapscore", "win", 'loose']
 
+FEATURE_LIST += (
+    [f"upper_{stat}_rolmean_season" for stat in STAT_COLUMNS] + [f"lower_{stat}_rolmean_season" for stat in STAT_COLUMNS]
+    # [f'upper_mean_{stat}_match_cumulative' for stat in STAT_COLUMNS] + [f'lower_mean_{stat}_match_cumulative' for stat in STAT_COLUMNS]
+)
+INDEX_COL_LIST = ['lower_team_TeamID', 'upper_team_TeamID', 'ID']
+NCAA_MIN_DAY_NUM, NCAA_MAX_DAY_NUM = 134, 154
+
+#FIX I MUST CALCULATE RUNNING FIRST THEN TAKING OUT -> RUNNING STAT IS WRONG
 class DefaultTransformation(BaseGoldTransformation):
     """Default transformation - passes data through with minimal changes"""
+
+    def _team_season_running_stats(self, df: pl.DataFrame) -> pl.DataFrame:
+        # Step 1: Unpivot/Melt - Create team-level rows
+        # Create lower team rows
+        starting_columns = df.schema.names()
+        
+        df_lower = df.select([
+            'Season', 'DayNum', 'Gender',
+            'lower_team_TeamID',
+            *[f'lower_{stat}' for stat in STAT_COLUMNS]
+        ]).rename({
+            'lower_team_TeamID': 'TeamID',
+            **{f'lower_{stat}': stat for stat in STAT_COLUMNS}
+        })
+        
+        # Create upper team rows
+        df_upper = df.select([
+            'Season', 'DayNum', 'Gender',
+            'upper_team_TeamID',
+            *[f'upper_{stat}' for stat in STAT_COLUMNS]
+        ]).rename({
+            'upper_team_TeamID': 'TeamID',
+            **{f'upper_{stat}': stat for stat in STAT_COLUMNS}
+        })
+        
+        # Combine into team-level dataset
+        df_team = (
+            pl.concat([df_lower, df_upper])
+            .sort(['Season', 'Gender', 'TeamID', 'DayNum'])
+        )
+        
+        # Step 2: Calculate cumulative averages for each team
+        df_team = (
+            df_team
+            .with_columns(
+                # Calculate cumulative average for FGA (and other stats as needed)
+                *[
+                    pl.when(pl.col('DayNum') < NCAA_MIN_DAY_NUM)
+                    .then(
+                        pl.col(stat)
+                        .cast(pl.Float64)
+                        .cum_sum()
+                        .over(['Season', 'TeamID', 'Gender'])
+                        / 
+                        pl.col(stat)
+                        .cast(pl.Float64)
+                        .cum_count()
+                        .over(['Season', 'TeamID', 'Gender'])
+                    )
+                    .otherwise(None)
+                    .shift(1)
+                    # exclude current day's stats to prevent data leakage
+                    .over(['Season', 'TeamID', 'Gender'])
+                    .alias(f'{stat}_rolmean_season')
+                    for stat in STAT_COLUMNS
+                ]
+            )
+        )
+
+        # Forward fill to freeze at tournament start
+        df_team = (
+            df_team.with_columns(*[
+                pl.col(f'{stat}_rolmean_season')
+                .forward_fill()
+                .over(['Season', 'TeamID', 'Gender'])
+                for stat in STAT_COLUMNS
+            ])
+            .drop(*[stat for stat in STAT_COLUMNS])
+        )
+
+        # Step 3: Join back to original matchup data
+        # Join for lower team
+        df = df.join(
+            df_team.rename({
+                'TeamID': 'lower_team_TeamID',
+                **{f'{stat}_rolmean_season': f'lower_{stat}_rolmean_season' for stat in STAT_COLUMNS}
+            }),
+            on=['Season', 'DayNum', 'Gender', 'lower_team_TeamID'],
+            how='left'
+        )
+        
+        # Join for upper team
+        df = df.join(
+            df_team.rename({
+                'TeamID': 'upper_team_TeamID',
+                **{f'{stat}_rolmean_season': f'upper_{stat}_rolmean_season' for stat in STAT_COLUMNS}
+            }),
+            on=['Season', 'DayNum', 'Gender', 'upper_team_TeamID'],
+            how='left'
+        )
+        ending_columns = df.schema.names()
+
+        logger.info(f"Added {len(set(ending_columns) - set(starting_columns))} team season running stats")
+        return df
     
     def engineer_features(self, df: pl.DataFrame) -> pl.DataFrame:
         logger.info("Applying default feature engineering (passthrough)")
+        # calculate information by team first
+        df = (
+            df
+            .with_columns(
+                *[
+                    pl.col(f'lower_{stat}').cast(pl.Int64).alias(f'lower_{stat}')
+                    for stat in BASE_STAT_COLUMNS
+                ],
+                *[
+                    pl.col(f'upper_{stat}').cast(pl.Int64).alias(f'upper_{stat}')
+                    for stat in BASE_STAT_COLUMNS
+                ],
+                pl.col('target').cast(pl.Int64).alias('target_for_feature')
+            )
+            .with_columns(
+                [
+                    (
+                        (
+                            pl.col('lower_Score') - 
+                            pl.col('upper_Score')
+                        )
+                        .alias('lower_gapscore')
+                    ),
+                    (
+                        (pl.col('upper_Score') - pl.col('lower_Score'))
+                        .alias('upper_gapscore')
+                    ),
+                    pl.col('target_for_feature').alias('lower_win'),
+                    pl.col('target_for_feature').alias('upper_loose'),
+                    (1-pl.col('target_for_feature')).alias('upper_win'),
+                    (1-pl.col('target_for_feature')).alias('lower_loose'),
+                ]
+            )
+            .drop('target_for_feature')
+        )
+        df = self._team_season_running_stats(df)
+
+        df = df.drop(
+            *[f'lower_{stat}' for stat in STAT_COLUMNS],
+            *[f'upper_{stat}' for stat in STAT_COLUMNS]
+        )
         return df
     
     def select_features(self, df: pl.DataFrame) -> pl.DataFrame:
         logger.info("Applying default feature selection (all features)")
-        return df.select(FEATURE_LIST + ['target', 'ID', 'train_stage', 'fold_info'])
+        dropped_columns = set(df.schema.names()) - set(FEATURE_LIST) - set(INDEX_COL_LIST) - {'target', 'train_stage', 'fold_info'}
+        logger.info(f"Dropping {len(dropped_columns)} columns: {dropped_columns}")
+        return df.select(FEATURE_LIST + INDEX_COL_LIST + ['target', 'train_stage', 'fold_info'])
     
     def process(self, df: pl.DataFrame) -> tuple[pl.DataFrame, FeatureDict]:
         logger.info("Processing data with default transformation")
         df = self.engineer_features(df)
         df = self.select_features(df)
-        
-        return df, {'feature_list': FEATURE_LIST, 'categorical_list': CATEGORICAL_LIST, 'target_list': ['target'], 'index_col': 'ID', 'fold_col': 'fold_info'}
+
+        return df, {'feature_list': FEATURE_LIST, 'categorical_list': CATEGORICAL_LIST, 'target_list': ['target'], 'index_col_list': INDEX_COL_LIST, 'fold_col': 'fold_info'}
