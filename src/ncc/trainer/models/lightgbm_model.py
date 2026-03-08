@@ -60,7 +60,7 @@ class LightGBMModel(BaseModel):
         logger.info(f"Feature dict loaded with {len(self.feature_dict['feature_list'])} features, "
                     f"{len(self.feature_dict['categorical_list'])} categorical features, "
                     f"{len(self.feature_dict['target_list'])} target features, "
-                    f"and index column '{self.feature_dict['index_col']}'.")
+                    f"and index columns '{self.feature_dict['index_col_list']}'.")
         logger.info(f"Starting training with {self.n_fold} folds and parameters:\n\n{json.dumps(self.params, indent=4)}")
         
         for fold_ in range(self.n_fold):
@@ -90,8 +90,8 @@ class LightGBMModel(BaseModel):
             
             logger.info(f'{train_rows} train rows; {valid_rows} valid rows; {len(self.feature_dict["feature_list"])} feature')
             
-            if self.feature_dict['index_col'] in self.feature_dict['feature_list']:
-                raise ValueError(f"Index column '{self.feature_dict['index_col']}' should not be in feature list.")
+            if any(col in self.feature_dict['feature_list'] for col in self.feature_dict['index_col_list']):
+                raise ValueError(f"Index column '{self.feature_dict['index_col_list']}' should not be in feature list.")
             
             if any(target in self.feature_dict['feature_list'] for target in self.feature_dict['target_list']):
                 raise ValueError(f"Target column '{self.feature_dict['target_list'][0]}' should not be in feature list.")
