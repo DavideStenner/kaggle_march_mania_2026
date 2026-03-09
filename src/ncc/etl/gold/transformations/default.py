@@ -6,10 +6,11 @@ logger = logging.getLogger(__name__)
 
 CATEGORICAL_LIST = ['Gender', "upper_team_ConfAbbrev", "lower_team_ConfAbbrev"]
 FEATURE_LIST = [
-    "Gender",
-    "upper_team_ConsecutiveSeasons_PrevSeason", 
+    "Gender", "DayNumFeat",
+    "upper_team_ConsecutiveSeasons_PrevSeason", "upper_team_ConfAbbrev",
+    "upper_team_NumRegularSeasonCoaches", "upper_team_RegularCoachChangeDayNum", "upper_team_NumCoachesPerSeason_PrevSeason", 
+    "lower_team_ConsecutiveSeasons_PrevSeason",  "lower_team_ConfAbbrev",
     "lower_team_NumRegularSeasonCoaches", "lower_team_RegularCoachChangeDayNum", "lower_team_NumCoachesPerSeason_PrevSeason", 
-    "lower_team_ConsecutiveSeasons_PrevSeason", "upper_team_ConfAbbrev", "lower_team_ConfAbbrev",
 ]
 BASE_STAT_COLUMNS = ["FGM", "FGA", "FGM3", "FGA3", "FTM", "FTA", "OR", "DR", "Ast", "TO", "Stl", "Blk", "PF", "Score"]
 STAT_COLUMNS = BASE_STAT_COLUMNS + ["gapscore", "win", 'loose']
