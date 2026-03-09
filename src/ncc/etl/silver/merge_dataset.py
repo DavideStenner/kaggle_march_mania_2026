@@ -63,6 +63,21 @@ def merge_dataset(_dataset_collection: dict[str, pl.DataFrame]) -> pl.DataFrame:
         on=['Season', 'lower_team_TeamID', 'Gender'], how='left'
     )
     show_column_added(_dataset_collection['TeamConferences'], ['Season', 'TeamID', 'Gender'])
+    
+    # add Seed
+    columns_seed = ['TeamID', 'Seed']
+    logger.info('Adding Tourney Seed')
+    dataset = dataset.join(
+        _dataset_collection['NCAATourneySeeds'].rename({seed_col: f"upper_team_{seed_col}" for seed_col in columns_seed}), 
+        on=['Season', 'upper_team_TeamID', 'Gender', 'SeasonType'], how='left'
+    )
+    dataset = dataset.join(
+        _dataset_collection['NCAATourneySeeds'].rename({seed_col: f"lower_team_{seed_col}" for seed_col in columns_seed}), 
+        on=['Season', 'lower_team_TeamID', 'Gender', 'SeasonType'], how='left'
+    )
+    show_column_added(_dataset_collection['NCAATourneySeeds'], ['Season', 'TeamID', 'Gender', 'SeasonType'])
+    
+    
     # add ID
     dataset = dataset.with_columns(
         pl.concat_str(
