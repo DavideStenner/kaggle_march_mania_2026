@@ -159,7 +159,8 @@ class DefaultTransformation(BaseGoldTransformation):
                     pl.col(stat).alias(stat.replace('upper_', 'lower_'))
                     for stat in FEATURE_LIST if 'upper_' in stat
                 ],
-                (1 - pl.col('target')).alias('target')
+                (1 - pl.col('target')).alias('target'),
+                (pl.col('upper_team_Seed') - pl.col('lower_team_Seed')).alias('Seed_diff')
             )
         )
         #missing columns
