@@ -19,14 +19,7 @@ def merge_dataset(_dataset_collection: dict[str, pl.DataFrame]) -> pl.DataFrame:
     )
     starting_rows = get_number_of_rows(dataset)
     logger.info(f"Concatenated dataset has {starting_rows} rows and {get_number_of_columns(dataset)} columns.")
-    
-    # logger.info('Adding Season dataset')
-    # dataset = dataset.join(
-    #     _dataset_collection['Seasons'], 
-    #     on=['Season', 'Gender'], how='left'
-    # )
-    # show_column_added(_dataset_collection['Seasons'], ['Season', 'Gender'])
-    
+        
     #add coach change information
     columns_coach = [
         'TeamID', 'NumRegularSeasonCoaches', 
@@ -43,25 +36,6 @@ def merge_dataset(_dataset_collection: dict[str, pl.DataFrame]) -> pl.DataFrame:
         on=['Season', 'lower_team_TeamID', 'Gender'], how='left'
     )
     show_column_added(_dataset_collection['TeamCoaches'], ['Season', 'TeamID', 'Gender'])
-    # null_dayzero_count = dataset.select(pl.col('DayZero').is_null().sum()).item()
-    
-    # if null_dayzero_count > 0:
-    #     logger.warning(f"There are {null_dayzero_count} null values in 'DayZero' column after merging with 'Seasons' dataset.")
-        
-    # add GameDate column by adding DayZero and DayNum, then drop DayZero which is useless after this transformation
-    # dataset = (
-    #     dataset
-    #     .with_columns(
-    #         (pl.col('DayZero') + pl.duration(days=pl.col('DayNum')))
-    #         .cast(pl.Date)
-    #         .alias('GameDate')
-    #     )
-    #     .with_columns(
-    #         pl.col('GameDate').dt.weekday().alias('GameWeekday'),
-    #         pl.col('GameDate').dt.month().alias('GameMonth'),
-    #     )
-    #     .drop('DayZero')
-    # )
     
     # merge with teams dataset to get team names
     columns_teams = ['TeamID', 'TeamName', 'FirstD1Season', 'LastD1Season']
@@ -76,28 +50,6 @@ def merge_dataset(_dataset_collection: dict[str, pl.DataFrame]) -> pl.DataFrame:
     )
     show_column_added(_dataset_collection['Teams'], ['TeamID', 'Gender'])
     
-    # add game city information
-    # logger.info('Adding GameCities dataset')
-    # dataset = (
-    #     dataset
-    #     .join(
-    #         _dataset_collection['GameCities'], 
-    #         on=['Season', 'DayNum', 'upper_team_TeamID', 'lower_team_TeamID', 'SeasonType', 'Gender'], how='left'
-    #     )
-    # )
-    # show_column_added(_dataset_collection['GameCities'], ['Season', 'DayNum', 'WTeamID', 'LTeamID', 'SeasonType', 'Gender'])
-    # null_cityid_count = dataset.select(pl.col('CityID').is_null().sum()).item()
-    
-    # if null_cityid_count > 0:
-    #     logger.warning(f"There are {null_cityid_count} null values in 'CityID' column after merging with 'GameCities' dataset.")
-        
-    #add city information
-    # logger.info('Adding Cities dataset')
-    # dataset = dataset.join(
-    #     _dataset_collection['Cities'], 
-    #     on='CityID', how='left'
-    # ).drop('CityID')
-    # show_column_added(_dataset_collection['Cities'], ['CityID'])
     # add conference information for winning team
     columns_teams = ['TeamID', 'ConfAbbrev']
 
