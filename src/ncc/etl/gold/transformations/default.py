@@ -17,7 +17,6 @@ STAT_COLUMNS = BASE_STAT_COLUMNS + ["gapscore", "win", 'loose']
 
 FEATURE_LIST += (
     [f"upper_{stat}_rolmean_season" for stat in STAT_COLUMNS] + [f"lower_{stat}_rolmean_season" for stat in STAT_COLUMNS]
-    # [f'upper_mean_{stat}_match_cumulative' for stat in STAT_COLUMNS] + [f'lower_mean_{stat}_match_cumulative' for stat in STAT_COLUMNS]
 )
 INDEX_COL_LIST = ['lower_team_TeamID', 'upper_team_TeamID', 'ID']
 NCAA_MIN_DAY_NUM, NCAA_MAX_DAY_NUM = 134, 154
@@ -120,6 +119,32 @@ class DefaultTransformation(BaseGoldTransformation):
         logger.info(f"Added {len(set(ending_columns) - set(starting_columns))} team season running stats")
         return df
     
+    def data_augmentation(self, df: pl.DataFrame) -> pl.DataFrame:
+        # flip lower_team and upper_team to create
+        train_dataset = df.filter(pl.col('train_stage') == 'train')
+        
+        logger.info(f'Adding {train_dataset.height} flipped samples for data augmentation')
+        flipped_dataset = (
+            train_dataset
+            .with_columns(
+                pl.col('lower_team_TeamID').alias('upper_team_TeamID'),
+                pl.col('upper_team_TeamID').alias('lower_team_TeamID'),
+                *[
+                    pl.col(stat).alias(stat.replace('lower_', 'upper_'))
+                    for stat in FEATURE_LIST if 'lower_' in stat
+                ],
+                *[
+                    pl.col(stat).alias(stat.replace('upper_', 'lower_'))
+                    for stat in FEATURE_LIST if 'upper_' in stat
+                ],
+                (1 - pl.col('target')).alias('target')
+            )
+        )
+        #missing columns
+        logger.info(set(flipped_dataset.schema.names())-set(df.schema.names()))
+        df = pl.concat([df, flipped_dataset])
+        return df
+
     def engineer_features(self, df: pl.DataFrame) -> pl.DataFrame:
         logger.info("Applying default feature engineering (passthrough)")
         # calculate information by team first
@@ -173,7 +198,9 @@ class DefaultTransformation(BaseGoldTransformation):
     
     def process(self, df: pl.DataFrame) -> tuple[pl.DataFrame, FeatureDict]:
         logger.info("Processing data with default transformation")
+
         df = self.engineer_features(df)
         df = self.select_features(df)
+        df = self.data_augmentation(df)
 
         return df, {'feature_list': FEATURE_LIST, 'categorical_list': CATEGORICAL_LIST, 'target_list': ['target'], 'index_col_list': INDEX_COL_LIST, 'fold_col': 'fold_info'}
