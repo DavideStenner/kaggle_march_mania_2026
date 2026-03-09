@@ -14,6 +14,7 @@ FEATURE_LIST = [
 ]
 BASE_STAT_COLUMNS = ["FGM", "FGA", "FGM3", "FGA3", "FTM", "FTA", "OR", "DR", "Ast", "TO", "Stl", "Blk", "PF", "Score"]
 STAT_COLUMNS = BASE_STAT_COLUMNS + ["gapscore", "win", 'loose']
+ROL_STAT_TO_DIFF = ["FGM", "FGA", "FGM3", "FGA3", "FTM", "FTA", "OR", "DR", "Ast", "TO", "Stl", "Blk", "PF", "Score", "gapscore", "win", "loose"]
 
 FEATURE_LIST += (
     [f"upper_{stat}_rolmean_season" for stat in STAT_COLUMNS] + [f"lower_{stat}_rolmean_season" for stat in STAT_COLUMNS]
@@ -25,6 +26,26 @@ NCAA_MIN_DAY_NUM, NCAA_MAX_DAY_NUM = 134, 154
 class DefaultTransformation(BaseGoldTransformation):
     """Default transformation - passes data through with minimal changes"""
 
+    def _team_season_diff_stats(self, df: pl.DataFrame) -> pl.DataFrame:
+        starting_columns = df.schema.names()
+        df = (
+            df
+            .with_columns(
+                *[
+                    (
+                        pl.col(f'lower_{col}_rolmean_season') - 
+                        pl.col(f'upper_{col}_rolmean_season')
+                    ).alias(f'{col}_rolmean_season_diff')
+                    for col in ROL_STAT_TO_DIFF
+                ],
+                (pl.col('lower_team_Seed') - pl.col('upper_team_Seed')).alias('Seed_diff')
+            )
+        )
+        ending_columns = df.schema.names()
+
+        logger.info(f"Added {len(set(ending_columns) - set(starting_columns))} team season running stats")
+        return df
+    
     def _team_season_running_stats(self, df: pl.DataFrame) -> pl.DataFrame:
         # Step 1: Unpivot/Melt - Create team-level rows
         # Create lower team rows
@@ -183,11 +204,13 @@ class DefaultTransformation(BaseGoldTransformation):
             .drop('target_for_feature')
         )
         df = self._team_season_running_stats(df)
-
+        df = self._team_season_diff_stats(df)
+        
         df = df.drop(
             *[f'lower_{stat}' for stat in STAT_COLUMNS],
             *[f'upper_{stat}' for stat in STAT_COLUMNS]
         )
+
         return df
     
     def select_features(self, df: pl.DataFrame) -> pl.DataFrame:
