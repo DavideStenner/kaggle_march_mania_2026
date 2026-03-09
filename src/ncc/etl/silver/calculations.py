@@ -54,7 +54,8 @@ def get_seasons(data: pl.DataFrame, gender: str) -> pl.DataFrame:
 def get_ncaatourneyseeds(data: pl.DataFrame, gender: str) -> pl.DataFrame:
     data = data.with_columns(
         pl.col('Season').cast(pl.UInt16),
-        pl.col('Seed').cast(pl.Utf8),
+        pl.col('Seed').cast(pl.Utf8).str.slice(1, 2).cast(pl.Int16),
+        pl.lit('NCAA').alias('SeasonType').cast(pl.Utf8),
         pl.col('TeamID').cast(pl.UInt16),
         pl.lit(gender).alias('Gender').cast(pl.Utf8)
     )
