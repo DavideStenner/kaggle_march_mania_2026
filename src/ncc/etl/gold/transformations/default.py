@@ -17,7 +17,8 @@ STAT_COLUMNS = BASE_STAT_COLUMNS + ["gapscore", "win", 'loose']
 ROL_STAT_TO_DIFF = ["FGM", "FGA", "FGM3", "FGA3", "FTM", "FTA", "OR", "DR", "Ast", "TO", "Stl", "Blk", "PF", "Score", "gapscore", "win", "loose"]
 
 FEATURE_LIST += (
-    [f"upper_{stat}_rolmean_season" for stat in STAT_COLUMNS] + [f"lower_{stat}_rolmean_season" for stat in STAT_COLUMNS]
+    [f"upper_{stat}_rolmean_season" for stat in STAT_COLUMNS] + [f"lower_{stat}_rolmean_season" for stat in STAT_COLUMNS] +
+    [f"{col}_rolmean_season_diff" for col in ROL_STAT_TO_DIFF] + ['Seed_diff', 'upper_team_Seed', 'lower_team_Seed']
 )
 INDEX_COL_LIST = ['lower_team_TeamID', 'upper_team_TeamID', 'ID']
 NCAA_MIN_DAY_NUM, NCAA_MAX_DAY_NUM = 134, 154
