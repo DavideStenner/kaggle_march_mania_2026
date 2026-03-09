@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 def brier_score(preds: NDArray[np.float64], train_data: lgb.Dataset):
     labels: NDArray[np.float64] = train_data.get_label() #type: ignore
-    brier_score = np.sqrt(np.mean((preds - labels) ** 2))
+    brier_score = (np.mean((preds - labels) ** 2))
     return 'brier_score', brier_score, False  # False = lower is better
 
 class LightGBMModel(BaseModel):
