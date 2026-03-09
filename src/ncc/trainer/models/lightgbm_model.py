@@ -133,7 +133,7 @@ class LightGBMModel(BaseModel):
                 valid_sets=valid_sets,
                 valid_names=valid_names,
                 callbacks=callbacks_list,
-                feval=brier_score
+                feval=brier_score # type: ignore
             )
 
             model.save_model(
