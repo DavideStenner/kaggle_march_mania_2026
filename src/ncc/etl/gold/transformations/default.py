@@ -169,7 +169,7 @@ class DefaultTransformation(BaseGoldTransformation):
         return df
 
     def engineer_features(self, df: pl.DataFrame) -> pl.DataFrame:
-        logger.info("Applying default feature engineering (passthrough)")
+        logger.info("Applying default feature engineering")
         # calculate information by team first
         df = (
             df
@@ -205,6 +205,7 @@ class DefaultTransformation(BaseGoldTransformation):
             )
             .drop('target_for_feature')
         )
+        
         df = self._team_season_running_stats(df)
         df = self._team_season_diff_stats(df)
         
