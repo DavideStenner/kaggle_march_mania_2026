@@ -214,7 +214,9 @@ class Transformer(BaseTransformer):
                     )
                     .then(pl.lit('test'))
                     .when(
-                        (pl.col('Season')<=2021)
+                        (pl.col('Season')<=2021) & 
+                        (pl.col('DayNum')>=136) & 
+                        (pl.col('SeasonType') == 'NCAA')
                     )
                     .then(pl.lit('train'))
                     .otherwise(pl.lit('__skip__'))
