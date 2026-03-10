@@ -162,10 +162,10 @@ class XgboostModel(BaseModel):
             )
 
             importance_data[f'fold_{fold_}'] = [
-                importance_dict.get(col, 0)
+                importance_dict.get(col, 0.0)
                 for col in importance_data['feature']
             ]
-            
+
         # Create Polars DataFrame
         feature_importances = pl.DataFrame(importance_data)
         
