@@ -14,7 +14,10 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-
+MODEL_PARAMS_PATH_DICT = {
+    "lightgbm": "params/lightgbm_params.json",
+    "xgboost": "params/xgboost_params.json"
+}
 class Orchestrator:
     script_mapping: dict[str, str] = {
         "create_experiment": "scripts/create_experiment.py",
@@ -82,7 +85,7 @@ class Orchestrator:
         self.run_step(
             "train",
             "-m", os.getenv("MODEL_NAME", "lightgbm"),
-            "-p", os.getenv("MODEL_PARAMS_PATH", "params/lightgbm_params.json"),
+            "-p", MODEL_PARAMS_PATH_DICT[os.getenv("MODEL_NAME", "lightgbm")],
             "-nf", os.getenv("N_FOLD", "5"),
             "-le", os.getenv("LOG_EVALUATION", "10"),
         )

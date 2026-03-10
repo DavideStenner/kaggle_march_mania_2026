@@ -15,7 +15,8 @@ dependencies = [
     "lightgbm",
     "plotly",
     "kaleido",
-    "xlsxwriter"
+    "xlsxwriter",
+    "xgboost"
 ]
 
 [tool.setuptools]
