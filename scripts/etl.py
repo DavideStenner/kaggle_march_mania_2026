@@ -50,6 +50,11 @@ if __name__ == "__main__":
             silver_folder=os.environ['SILVER_FOLDER'],
             category_folder=os.environ['CATEGORY_MAPPER_FOLDER']
         )
+        transformer.process_submission(
+            bronze_folder=os.environ['BRONZE_FOLDER'],
+            silver_folder=os.environ['SILVER_FOLDER'],
+            submission_file_name=os.environ['SUBMISSION_FILE_NAME']
+        )
         
     if not args.skip_gold:
         logger.info("Starting gold transformation step")
@@ -60,4 +65,10 @@ if __name__ == "__main__":
             strategy=os.getenv("GOLD_STRATEGY", "default"),
             num_fold=int(os.getenv("NUM_FOLD", "5")),
             embargo=int(os.getenv("EMBARGO", "1"))
+        )
+        gold_transformer.process_submission(
+            silver_folder=os.environ['SILVER_FOLDER'],
+            gold_folder=os.path.join(experiment_path, os.environ['GOLD_FOLDER']),
+            submission_file_name=os.environ['SUBMISSION_FILE_NAME'],
+            strategy=os.getenv("GOLD_STRATEGY", "default")
         )

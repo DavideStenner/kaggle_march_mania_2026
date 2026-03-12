@@ -98,9 +98,9 @@ def get_regularseasondetailedresults(data: pl.DataFrame, gender: str) -> pl.Data
                 .alias('DayNumFeat').cast(pl.UInt8)
             ),
             pl.col('WTeamID').cast(pl.UInt16),
-            pl.col('WScore').cast(pl.UInt16),
+            pl.col('WScore').cast(pl.Int16),
             pl.col('LTeamID').cast(pl.UInt16),
-            pl.col('LScore').cast(pl.UInt16),
+            pl.col('LScore').cast(pl.Int16),
             pl.col('NumOT').cast(pl.UInt8),
             pl.lit('Regular').alias('SeasonType').cast(pl.Utf8),
             pl.lit(gender).alias('Gender').cast(pl.Utf8),
@@ -165,9 +165,9 @@ def get_ncaatourneydetailedresults(data: pl.DataFrame, gender: str) -> pl.DataFr
                 .alias('DayNumFeat').cast(pl.UInt8)
             ),
             pl.col('WTeamID').cast(pl.UInt16),
-            pl.col('WScore').cast(pl.UInt16),
+            pl.col('WScore').cast(pl.Int16),
             pl.col('LTeamID').cast(pl.UInt16),
-            pl.col('LScore').cast(pl.UInt16),
+            pl.col('LScore').cast(pl.Int16),
             pl.col('NumOT').cast(pl.UInt8),
             pl.lit('NCAA').alias('SeasonType').cast(pl.Utf8),
             pl.lit(gender).alias('Gender').cast(pl.Utf8),

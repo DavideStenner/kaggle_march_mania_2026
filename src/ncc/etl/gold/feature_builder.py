@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import polars as pl
 
 from pathlib import Path
@@ -29,10 +30,33 @@ class FeatureBuilder(BaseFeatureBuilder):
     
     def check_data_quality(self, df: pl.DataFrame, feature_dict: FeatureDict) -> None:
         self.check_no_string(df, feature_dict['feature_list'])
+    
+    def process_submission(self, silver_folder: str, gold_folder: str, submission_file_name: str, strategy: str) -> None:
+        """Process raw data for submission and return processed DataFrame"""
+        logger.info("============================================================")
+        logger.info(f"Processing submission data with strategy: {strategy}")
+        logger.info("============================================================")
+        
+        silver_dataset = pl.read_parquet(os.path.join(silver_folder, submission_file_name))
+        
+        logger.info(f"Silver dataset has {get_number_of_rows(silver_dataset)} rows and {get_number_of_columns(silver_dataset)} columns.")
+        
+        transformation_strategy: BaseGoldTransformation = GoldTransformationSelector.get(strategy)
+        
+        gold_dataset, feature_dict = transformation_strategy.process(silver_dataset, inference=True)
+        gold_dataset = gold_dataset.filter(pl.col('train_stage')=='inference')
 
+        self.check_data_quality(gold_dataset, feature_dict)
+        
+        logger.info(f"Gold dataset has {get_number_of_rows(gold_dataset)} rows and {get_number_of_columns(gold_dataset)} columns.")
+        
+        gold_dataset.write_parquet(Path(gold_folder) / submission_file_name)
+            
     def process(self, silver_folder: str, gold_folder: str, strategy: str, num_fold: int, embargo: int) -> None:
         """Process raw data and return processed DataFrame"""
+        logger.info("============================================================")
         logger.info(f"Processing data with strategy: {strategy}")
+        logger.info("============================================================")
         
         silver_dataset = pl.read_parquet(Path(silver_folder) / "silver_dataset.parquet")
         
@@ -41,7 +65,7 @@ class FeatureBuilder(BaseFeatureBuilder):
         
         transformation_strategy: BaseGoldTransformation = GoldTransformationSelector.get(strategy)
         
-        gold_dataset, feature_dict = transformation_strategy.process(silver_dataset)
+        gold_dataset, feature_dict = transformation_strategy.process(silver_dataset, inference=False)
         
         self.check_data_quality(gold_dataset, feature_dict)
         

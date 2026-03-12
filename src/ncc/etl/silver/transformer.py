@@ -10,7 +10,7 @@ from .calculations import *
 
 from .dtype import get_mapper_categorical, get_unsigned_integer_type
 from ..utils.utils import get_number_of_rows, get_number_of_columns
-from .merge_dataset import merge_dataset
+from .merge_dataset import merge_dataset, merge_submission_dataset
 
 logger = logging.getLogger(__name__)
 
@@ -185,9 +185,91 @@ class Transformer(BaseTransformer):
         logger.info(f"Total new memory usage: {total_new_memory_usage/1024} kb")
         logger.info(f"Total memory reduction: {(total_memory_usage - total_new_memory_usage)/1024} kb")
         
+    def process_submission(self, bronze_folder: str, silver_folder: str, submission_file_name: str) -> None:
+        logger.info("============================================================")
+        logger.info("Processing submission data")
+        logger.info("============================================================")
+
+        silver_submission = (
+            pl.read_parquet(
+                os.path.join(bronze_folder, submission_file_name)
+            )
+            .select('ID')
+            #get Season, lower_team_TeamID, upper_team_TeamID from ID
+            .with_columns(
+                pl.lit(136).cast(pl.UInt8).alias('DayNum'),
+                pl.lit(136).cast(pl.UInt8).alias('DayNumFeat'),
+                pl.col('ID').str.split('_').list.get(0).alias('Season').cast(pl.UInt16),
+                pl.col('ID').str.split('_').list.get(1).alias('lower_team_TeamID').cast(pl.UInt16),
+                pl.col('ID').str.split('_').list.get(2).alias('upper_team_TeamID').cast(pl.UInt16),
+                pl.lit('inference').alias('train_stage'),
+                pl.lit('NCAA').alias('SeasonType').cast(pl.Utf8),
+                *[
+                    pl.lit(None).alias(f'{team}_{col}').cast(pl.Int16) 
+                    for col in [
+                        "FGM", "FGA", "FGM3", "FGA3", "FTM", "FTA", 
+                        "OR", "DR", "Ast", "TO", "Stl", "Blk", "PF",
+                        "Score"
+                    ]
+                    for team in ['lower', 'upper']
+                ],
+                *[
+                    pl.lit(None).alias('NumOT').cast(pl.UInt8),
+                    pl.lit(None).alias('target').cast(pl.UInt8),
+                ]
+            )
+        )
+        starting_rows = get_number_of_rows(silver_submission)
+        
+        silver_submission = merge_submission_dataset(self._dataset_collection, silver_submission)
+        
+        self.data_quality_checks(silver_submission)
+                
+        logger.info(f"Final silver dataset has {get_number_of_rows(silver_submission)} rows and {get_number_of_columns(silver_submission)} columns.")
+        
+        #concatenating with original data
+        silver_data = pl.read_parquet(Path(silver_folder) / "silver_dataset.parquet")
+        
+        if set(silver_data.columns) != set(silver_submission.columns):
+            logger.info(f'Missing columns from submission: {set(silver_data.columns) - set(silver_submission.columns)}')
+            logger.info(f'Missing columns from silver: {set(silver_submission.columns) - set(silver_data.columns)}')
+        
+        silver_submission = silver_submission.select(silver_data.schema.names())
+        if get_number_of_rows(silver_submission) != starting_rows:
+            logger.error(f"Number of rows changed after merging submission dataset: {starting_rows} -> {get_number_of_rows(silver_submission)}")
+            raise ValueError("Number of rows changed after merging submission dataset!")
+        
+        if get_number_of_rows(silver_submission.select(pl.col('ID').unique())) != starting_rows:
+            logger.error(f"ID changed: {starting_rows} -> {get_number_of_rows(silver_submission.select(pl.col('ID').unique()))}")
+            raise ValueError("Number of unique IDs in submission changed!")
+        
+        try:
+            appended_submission = (
+                pl.concat([silver_data, silver_submission])
+                .sort(['Season', 'Gender', 'DayNum', 'lower_team_TeamID', 'upper_team_TeamID'])
+            )
+        except Exception as e:
+            logger.error(f"Error concatenating submission with silver dataset: {e}")
+            logger.info([col for idx, col in enumerate(silver_submission.columns) if silver_data.dtypes[idx] != silver_submission.dtypes[idx]])
+            raise e
+
+        if get_number_of_rows(appended_submission.select(['ID', 'DayNum']).unique()) != get_number_of_rows(appended_submission):
+            logger.error(f"Number of unique IDs in submission dataset does not match number of rows: {get_number_of_rows(appended_submission)} -> {get_number_of_rows(appended_submission.select(['ID', 'DayNum']).unique())}")
+            raise ValueError("Number of unique IDs in submission dataset does not match number of rows!")
+
+        appended_submission.write_parquet(
+            os.path.join(
+                silver_folder, submission_file_name
+            )
+        )
+        logger.info('Saved silver submission dataset')
+        
+        
     def process(self, bronze_folder: str, silver_folder: str, category_folder: str) -> None:
         """Process raw data and return processed DataFrame"""
+        logger.info("============================================================")
         logger.info(f"Processing data from {bronze_folder}")
+        logger.info("============================================================")
         
         self.concat_and_downcast(bronze_folder, category_folder)
         
@@ -225,7 +307,7 @@ class Transformer(BaseTransformer):
             )
             
         elif os.environ['PROJECT_STAGE'] == 'stage_2':
-            raise NotImplementedError
+            pass
         
         else:
             raise ValueError(f"Invalid PROJECT_STAGE: {os.environ['PROJECT_STAGE']}")

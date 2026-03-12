@@ -1,6 +1,8 @@
 import logging
 import polars as pl
+
 from .base import BaseGoldTransformation, FeatureDict
+from ....etl.utils.utils import get_number_of_rows
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +29,8 @@ NCAA_MIN_DAY_NUM, NCAA_MAX_DAY_NUM = 134, 154
 class DefaultTransformation(BaseGoldTransformation):
     """Default transformation - passes data through with minimal changes"""
 
-    def _team_season_diff_stats(self, df: pl.DataFrame) -> pl.DataFrame:
+    def _team_season_diff_stats(self, df: pl.DataFrame, inference: bool) -> pl.DataFrame:
+        logger.info('Calculating diff stats')
         starting_columns = df.schema.names()
         df = (
             df
@@ -47,9 +50,10 @@ class DefaultTransformation(BaseGoldTransformation):
         logger.info(f"Added {len(set(ending_columns) - set(starting_columns))} team season running stats")
         return df
     
-    def _team_season_running_stats(self, df: pl.DataFrame) -> pl.DataFrame:
+    def _team_season_running_stats(self, df: pl.DataFrame, inference: bool) -> pl.DataFrame:
         # Step 1: Unpivot/Melt - Create team-level rows
         # Create lower team rows
+        logger.info('Calculating running stats')
         starting_columns = df.schema.names()
         
         df_lower = df.select([
@@ -76,8 +80,11 @@ class DefaultTransformation(BaseGoldTransformation):
             pl.concat([df_lower, df_upper])
             .sort(['Season', 'Gender', 'TeamID', 'DayNum'])
         )
-        
+        if inference:
+            df_team = df_team.unique()
+                    
         # Step 2: Calculate cumulative averages for each team
+        logger.info('Calculating cumulative averages for each team')
         df_team = (
             df_team
             .with_columns(
@@ -106,6 +113,7 @@ class DefaultTransformation(BaseGoldTransformation):
         )
 
         # Forward fill to freeze at tournament start
+        logger.info('Forward filling cumulative averages to freeze at tournament start')
         df_team = (
             df_team.with_columns(*[
                 pl.col(f'{stat}_rolmean_season')
@@ -118,6 +126,10 @@ class DefaultTransformation(BaseGoldTransformation):
 
         # Step 3: Join back to original matchup data
         # Join for lower team
+        starting_rows = get_number_of_rows(df)
+        
+        logger.info('Joining running stats back to matchup data for lower team')
+
         df = df.join(
             df_team.rename({
                 'TeamID': 'lower_team_TeamID',
@@ -126,8 +138,13 @@ class DefaultTransformation(BaseGoldTransformation):
             on=['Season', 'DayNum', 'Gender', 'lower_team_TeamID'],
             how='left'
         )
+        if get_number_of_rows(df) != starting_rows:
+            logger.info(df.columns)
+            logger.error(f"Number of rows changed after joining lower team stats: {starting_rows} -> {get_number_of_rows(df)}")
+            raise ValueError("Number of rows changed after joining lower team stats!")
         
         # Join for upper team
+        logger.info('Joining running stats back to matchup data for upper team')
         df = df.join(
             df_team.rename({
                 'TeamID': 'upper_team_TeamID',
@@ -136,6 +153,10 @@ class DefaultTransformation(BaseGoldTransformation):
             on=['Season', 'DayNum', 'Gender', 'upper_team_TeamID'],
             how='left'
         )
+        if get_number_of_rows(df) != starting_rows:
+            logger.error(f"Number of rows changed after joining upper team stats: {starting_rows} -> {get_number_of_rows(df)}")
+            raise ValueError("Number of rows changed after joining upper team stats!")
+        
         ending_columns = df.schema.names()
 
         logger.info(f"Added {len(set(ending_columns) - set(starting_columns))} team season running stats")
@@ -168,7 +189,7 @@ class DefaultTransformation(BaseGoldTransformation):
         df = pl.concat([df, flipped_dataset])
         return df
 
-    def engineer_features(self, df: pl.DataFrame) -> pl.DataFrame:
+    def engineer_features(self, df: pl.DataFrame, inference: bool) -> pl.DataFrame:
         logger.info("Applying default feature engineering")
         # calculate information by team first
         df = (
@@ -206,8 +227,8 @@ class DefaultTransformation(BaseGoldTransformation):
             .drop('target_for_feature')
         )
         
-        df = self._team_season_running_stats(df)
-        df = self._team_season_diff_stats(df)
+        df = self._team_season_running_stats(df, inference)
+        df = self._team_season_diff_stats(df, inference)
         
         df = df.drop(
             *[f'lower_{stat}' for stat in STAT_COLUMNS],
@@ -216,17 +237,23 @@ class DefaultTransformation(BaseGoldTransformation):
 
         return df
     
-    def select_features(self, df: pl.DataFrame) -> pl.DataFrame:
+    def select_features(self, df: pl.DataFrame, inference: bool) -> pl.DataFrame:
         logger.info("Applying default feature selection (all features)")
         dropped_columns = set(df.schema.names()) - set(FEATURE_LIST) - set(INDEX_COL_LIST) - {'target', 'train_stage', 'fold_info'}
         logger.info(f"Dropping {len(dropped_columns)} columns: {dropped_columns}")
-        return df.select(FEATURE_LIST + INDEX_COL_LIST + ['target', 'train_stage', 'fold_info'])
+        if inference:
+            return df.select(FEATURE_LIST + INDEX_COL_LIST + ['train_stage'])
+        
+        else:
+            return df.select(FEATURE_LIST + INDEX_COL_LIST + ['target', 'train_stage'])
     
-    def process(self, df: pl.DataFrame) -> tuple[pl.DataFrame, FeatureDict]:
+    def process(self, df: pl.DataFrame, inference: bool) -> tuple[pl.DataFrame, FeatureDict]:
         logger.info("Processing data with default transformation")
 
-        df = self.engineer_features(df)
-        df = self.select_features(df)
-        df = self.data_augmentation(df)
-
+        df = self.engineer_features(df, inference)
+        df = self.select_features(df, inference)
+        
+        if not inference:
+            df = self.data_augmentation(df)
+            
         return df, {'feature_list': FEATURE_LIST, 'categorical_list': CATEGORICAL_LIST, 'target_list': ['target'], 'index_col_list': INDEX_COL_LIST, 'fold_col': 'fold_info'}

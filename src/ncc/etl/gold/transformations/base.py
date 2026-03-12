@@ -13,16 +13,16 @@ class BaseGoldTransformation(ABC):
     """Base class for gold layer transformations"""
     
     @abstractmethod
-    def engineer_features(self, df: pl.DataFrame) -> pl.DataFrame:
+    def engineer_features(self, df: pl.DataFrame, *args, **kwargs) -> pl.DataFrame:
         """Apply feature engineering"""
         pass
     
     @abstractmethod
-    def select_features(self, df: pl.DataFrame) -> pl.DataFrame:
+    def select_features(self, df: pl.DataFrame, *args, **kwargs) -> pl.DataFrame:
         """Select final features"""
         pass
     
     @abstractmethod
-    def process(self, df: pl.DataFrame) -> tuple[pl.DataFrame, FeatureDict]:
+    def process(self, df: pl.DataFrame, *args, **kwargs) -> tuple[pl.DataFrame, FeatureDict]:
         """Process raw data and return processed DataFrame"""
         pass
