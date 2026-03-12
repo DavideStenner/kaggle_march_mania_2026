@@ -45,15 +45,16 @@ class FeatureBuilder(BaseFeatureBuilder):
         transformation_strategy: BaseGoldTransformation = GoldTransformationSelector.get(strategy)
         
         gold_dataset, feature_dict = transformation_strategy.process(silver_dataset, inference=True)
+        
+        if get_number_of_rows(gold_dataset) != starting_rows:
+            logger.error(f"Number of rows changed after processing submission dataset: {starting_rows} -> {get_number_of_rows(gold_dataset)}")
+            raise ValueError("Number of rows changed after processing submission dataset!")
+
         gold_dataset = gold_dataset.filter(pl.col('train_stage')=='inference')
 
         self.check_data_quality(gold_dataset, feature_dict)
         
         logger.info(f"Gold dataset has {get_number_of_rows(gold_dataset)} rows and {get_number_of_columns(gold_dataset)} columns.")
-        
-        if get_number_of_rows(gold_dataset) != starting_rows:
-            logger.error(f"Number of rows changed after processing submission dataset: {starting_rows} -> {get_number_of_rows(gold_dataset)}")
-            raise ValueError("Number of rows changed after processing submission dataset!")
         
         gold_dataset.write_parquet(Path(gold_folder) / submission_file_name)
             
