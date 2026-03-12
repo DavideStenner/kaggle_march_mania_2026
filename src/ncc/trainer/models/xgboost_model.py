@@ -9,7 +9,7 @@ import polars as pl
 
 from .base_model import BaseModel
 
-from typing import Any
+from typing import Any, ClassVar
 from numpy.typing import NDArray
 
 logger = logging.getLogger(__name__)
@@ -22,7 +22,8 @@ def brier_score(preds: NDArray, dtrain: xgb.DMatrix) -> tuple[str, float]:
 class XgboostModel(BaseModel):
     progress_list: list[dict]
     model_list: list[xgb.Booster]
-    
+    MODEL_NAME: ClassVar[str] = 'XgboostModel'
+
     def __init__(self, params_model: dict, n_fold: int, log_evaluation: int, experiment_path: str):
         self.n_round = params_model.pop('n_round')
         self.params = params_model
@@ -32,6 +33,11 @@ class XgboostModel(BaseModel):
         self.experiment_path = experiment_path
         self.progress_list = []
         self.model_list = []
+        
+        os.makedirs(
+            os.path.join(self.experiment_path, 'models', self.MODEL_NAME),
+            exist_ok=True
+        )
         
     def access_fold(self, gold_path: str, fold_: int) -> pl.LazyFrame:
         if os.environ['PROJECT_STAGE'] == 'stage_1':
@@ -136,7 +142,7 @@ class XgboostModel(BaseModel):
             model.save_model(
                 os.path.join(
                     self.experiment_path,
-                    'models',
+                    'models', self.MODEL_NAME,
                     f'xgb_{fold_}.json'
                 )
             )
@@ -211,6 +217,3 @@ class XgboostModel(BaseModel):
             )
             
         return progress_df
-    
-    def save_model(self, *args, **kwargs) -> None:
-        pass

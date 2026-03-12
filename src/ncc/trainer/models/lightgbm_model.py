@@ -9,7 +9,7 @@ import polars as pl
 
 from .base_model import BaseModel
 
-from typing import Any
+from typing import Any, ClassVar
 from numpy.typing import NDArray
 
 logger = logging.getLogger(__name__)
@@ -22,6 +22,7 @@ def brier_score(preds: NDArray[np.float64], train_data: lgb.Dataset):
 class LightGBMModel(BaseModel):
     progress_list: list[dict]
     model_list: list[lgb.Booster]
+    MODEL_NAME: ClassVar[str] = 'LightGBMModel'
     
     def __init__(self, params_model: dict, n_fold: int, log_evaluation: int, experiment_path: str):
         self.n_round = params_model.pop('n_round')
@@ -32,7 +33,11 @@ class LightGBMModel(BaseModel):
         self.experiment_path = experiment_path
         self.progress_list = []
         self.model_list = []
-        
+        os.makedirs(
+            os.path.join(self.experiment_path, 'models', self.MODEL_NAME),
+            exist_ok=True
+        )
+
     def access_fold(self, gold_path: str, fold_: int) -> pl.LazyFrame:
         if os.environ['PROJECT_STAGE'] == 'stage_1':
             logger.info("Accessing fold data for stage 1")
@@ -139,7 +144,7 @@ class LightGBMModel(BaseModel):
             model.save_model(
                 os.path.join(
                     self.experiment_path,
-                    'models',
+                    'models', self.MODEL_NAME,
                     f'lgb_{fold_}.txt'
                 ), importance_type='gain'
             )
@@ -209,6 +214,3 @@ class LightGBMModel(BaseModel):
             )
             
         return progress_df
-    
-    def save_model(self, *args, **kwargs) -> None:
-        pass

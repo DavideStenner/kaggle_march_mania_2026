@@ -3,7 +3,7 @@ import os
 PROJECT_STRUCTURE = [
     "logs",
     "data/gold",
-    "models", 'models/explanations'
+    "models"
 ]
 
 if __name__ == "__main__":

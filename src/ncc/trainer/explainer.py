@@ -13,6 +13,11 @@ logger = logging.getLogger(__name__)
 
 class Explainer:
     @staticmethod
+    def init_folder(experiment_path: str, model_name: str) -> None:
+        explanations_path = os.path.join(experiment_path, 'models', model_name, 'explanations')
+        os.makedirs(explanations_path, exist_ok=True)
+        
+    @staticmethod
     def plot_curve(
             model: BaseModel,
             variable_to_plot: Union[str, list],  
@@ -66,7 +71,7 @@ class Explainer:
         # Save as PNG
         fig.write_image(
             os.path.join(
-                experiment_path, 'models', 'explanations', f'{name_plot}.png'
+                experiment_path, 'models', model.MODEL_NAME, 'explanations', f'{name_plot}.png'
             )
         )
 
@@ -148,10 +153,10 @@ class Explainer:
         
         # Save as PNG
         fig.write_image(
-            os.path.join(model.experiment_path, 'models', 'explanations', 'importance_plot.png')
+            os.path.join(model.experiment_path, 'models', model.MODEL_NAME, 'explanations', 'importance_plot.png')
         )
         
         # Feature importance Excel
         importance_df.write_excel(
-            os.path.join(model.experiment_path, 'models', 'explanations', 'feature_importances.xlsx')
+            os.path.join(model.experiment_path, 'models', model.MODEL_NAME, 'explanations', 'feature_importances.xlsx')
         )

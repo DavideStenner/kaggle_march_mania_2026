@@ -40,10 +40,7 @@ class Trainer:
         
         # Create necessary directories
         logger.info(f"Trainer initialized with model: {model_name}")
-        
-        with open(os.path.join(experiment_path, 'models', 'params_model.json'), 'w') as f:
-            json.dump(params_model, f, indent=4)
-            
+                    
     def run(self, gold_path: str, feature_info_path: str) -> None:
         """
         Run the complete training pipeline.
@@ -64,7 +61,10 @@ class Trainer:
             log_evaluation=self.log_evaluation,
             experiment_path=self.experiment_path
         )
-        
+
+        with open(os.path.join(self.experiment_path, 'models', model.MODEL_NAME, 'params_model.json'), 'w') as f:
+            json.dump(self.params_model, f, indent=4)
+
         # Step 2: Train the model
         logger.info("Starting model training...")
         model.train(gold_path=gold_path, feature_info_path=feature_info_path)
@@ -72,10 +72,11 @@ class Trainer:
         
         # Step 3: Evaluate score
         logger.info("Evaluating model performance...")
+        Explainer.init_folder(experiment_path=self.experiment_path, model_name=model.MODEL_NAME)
         best_result = Explainer.evaluate_score(model=model, metric=self.metric)
         
         # Save best result
-        with open(os.path.join(self.experiment_path, 'models', 'best_result.json'), 'w') as f:
+        with open(os.path.join(self.experiment_path, 'models', model.MODEL_NAME, 'best_result.json'), 'w') as f:
             json.dump(best_result, f, indent=4)
             
         logger.info(f"Best result saved: {best_result}")
@@ -103,3 +104,6 @@ class Trainer:
         )
                 
         logger.info("Training pipeline completed successfully!")
+        
+        model.save_model()
+        logger.info("Model saved successfully.")
