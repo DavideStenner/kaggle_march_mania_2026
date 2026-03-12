@@ -241,11 +241,12 @@ class DefaultTransformation(BaseGoldTransformation):
         logger.info("Applying default feature selection (all features)")
         dropped_columns = set(df.schema.names()) - set(FEATURE_LIST) - set(INDEX_COL_LIST) - {'target', 'train_stage', 'fold_info'}
         logger.info(f"Dropping {len(dropped_columns)} columns: {dropped_columns}")
+        
         if inference:
             return df.select(FEATURE_LIST + INDEX_COL_LIST + ['train_stage'])
         
         else:
-            return df.select(FEATURE_LIST + INDEX_COL_LIST + ['target', 'train_stage'])
+            return df.select(FEATURE_LIST + INDEX_COL_LIST + ['target', 'train_stage', 'fold_info'])
     
     def process(self, df: pl.DataFrame, inference: bool) -> tuple[pl.DataFrame, FeatureDict]:
         logger.info("Processing data with default transformation")
