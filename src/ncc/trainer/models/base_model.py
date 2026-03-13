@@ -43,14 +43,15 @@ class BaseModel(ABC):
             
             pickle.dump(self, f)
             
-    def load_model(self) -> 'BaseModel':
+    @classmethod
+    def load_model(cls, experiment_path: str) -> 'BaseModel':
         with open(
             os.path.join(
-                self.experiment_path,
-                'models', self.MODEL_NAME,
-                f'{self.MODEL_NAME}.pkl'
+                experiment_path,
+                'models', cls.MODEL_NAME,
+                f'{cls.MODEL_NAME}.pkl'
             ), 'rb'
         ) as f:
             model = pickle.load(f)
-            
+
         return model

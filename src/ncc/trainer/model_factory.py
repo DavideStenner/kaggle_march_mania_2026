@@ -54,6 +54,28 @@ class ModelFactory:
         return model_class(**kwargs)
     
     @classmethod
+    def load_model(cls, name: str, experiment_path: str) -> BaseModel:
+        """
+        Load a saved model from disk.
+
+        Args:
+            name: Model identifier (e.g., 'lightgbm', 'xgboost')
+            experiment_path: Path to the experiment directory
+
+        Returns:
+            Loaded model instance
+        """
+        if name not in cls._registry:
+            available = ', '.join(cls._registry.keys())
+            raise ValueError(
+                f"Model '{name}' not found in registry. "
+                f"Available models: {available}"
+            )
+        model_class = cls._registry[name]
+        logger.info(f"Loading model from disk: {name}")
+        return model_class.load_model(experiment_path)
+
+    @classmethod
     def list_models(cls) -> list[str]:
         """Return list of registered model names."""
         return list(cls._registry.keys())
