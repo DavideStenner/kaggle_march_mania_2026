@@ -158,6 +158,86 @@ class LightGBMModel(BaseModel):
             
             _ = gc.collect()
     
+    def train_full(self, gold_path: str, feature_info_path: str) -> None:
+        with open(feature_info_path, 'r') as f:
+            self.feature_dict = json.load(f)
+        
+        with open(os.path.join(self.experiment_path, 'models', self.MODEL_NAME, 'best_result.json'), 'w') as f:
+            best_result = json.load(f)
+
+        logger.info(f"Starting training on all data")
+        
+        train_data = pl.scan_parquet(gold_path)
+        training_kwargs = {}
+        
+        if os.environ['PROJECT_STAGE'] == 'stage_1':
+            #check on test set
+            progress = {}
+
+            callbacks_list = [
+                lgb.record_evaluation(progress),
+                lgb.log_evaluation(
+                    period=self.log_evaluation, 
+                    show_stdv=False
+                )
+            ]
+            
+            logger.info('Collecting dataset')
+            
+            train_data = train_data.filter(pl.col('train_stage') == 'train')
+            test_data = pl.scan_parquet(gold_path).filter(pl.col('train_stage') == 'test')
+
+            test_matrix = lgb.Dataset(
+                data=test_data.select(self.feature_dict['feature_list']).collect().to_numpy(),
+                label=test_data.select(self.feature_dict['target_list']).collect().to_numpy().reshape((-1)),
+                feature_name=self.feature_dict['feature_list'],
+                categorical_feature=self.feature_dict['categorical_list']
+            )
+            training_kwargs = {
+                'callbacks': callbacks_list,
+                'valid_sets': [test_data],
+                'valid_names': ['test']
+            }
+        elif os.environ['PROJECT_STAGE'] == 'stage_2':
+            logger.info(f'Starting training on all data without validation set and using {best_result['best_epoch']}')
+            
+        train_rows = train_data.select(pl.count()).collect().item()
+        
+        logger.info(f'{train_rows} train rows; {len(self.feature_dict["feature_list"])} feature')
+        
+        if any(col in self.feature_dict['feature_list'] for col in self.feature_dict['index_col_list']):
+            raise ValueError(f"Index column '{self.feature_dict['index_col_list']}' should not be in feature list.")
+        
+        if any(target in self.feature_dict['feature_list'] for target in self.feature_dict['target_list']):
+            raise ValueError(f"Target column '{self.feature_dict['target_list'][0]}' should not be in feature list.")
+        
+        train_matrix = lgb.Dataset(
+            data=train_data.select(self.feature_dict['feature_list']).collect().to_numpy(),
+            label=train_data.select(self.feature_dict['target_list']).collect().to_numpy().reshape((-1)),
+            feature_name=self.feature_dict['feature_list'],
+            categorical_feature=self.feature_dict['categorical_list']
+        )
+        
+
+        logger.info('Start training')
+        model = lgb.train(
+            params=self.params,
+            train_set=train_matrix, 
+            num_boost_round=best_result['best_epoch'],
+            feval=brier_score # type: ignore
+            **training_kwargs
+        )
+
+        model.save_model(
+            os.path.join(
+                self.experiment_path,
+                'models', self.MODEL_NAME,
+                f'model_full.txt'
+            ), importance_type='gain'
+        )
+
+        self.model_all = model
+
     def get_feature_importance(self, iteration: int) -> pl.DataFrame:
         # Collect feature importances from all folds
         importance_data: dict[str, Any] = {

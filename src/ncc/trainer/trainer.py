@@ -103,6 +103,10 @@ class Trainer:
             experiment_path=self.experiment_path
         )
                 
+        # Step 6: train on all data
+        logger.info('Starting training on all data')        
+        model.train_full(gold_path=gold_path, feature_info_path=feature_info_path)
+        
         logger.info("Training pipeline completed successfully!")
         
         model.save_model()

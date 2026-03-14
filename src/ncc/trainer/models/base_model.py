@@ -16,11 +16,18 @@ class BaseModel(ABC):
     experiment_path: str
     log_evaluation: int
     progress_list: list[dict]
+    #kfold train
     model_list: list[Any]
+    #single trained on all
+    model_full: Any
     MODEL_NAME: ClassVar[str]
 
     @abstractmethod
     def train(self, *args, **kwargs) -> None: 
+        pass
+    
+    @abstractmethod
+    def train_full(self, *args, **kwargs) -> None:
         pass
     
     @abstractmethod
