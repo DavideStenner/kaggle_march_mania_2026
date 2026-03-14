@@ -9,6 +9,10 @@ from typing import Union
 from .models.base_model import BaseModel
 from ..etl.gold.transformations.base import FeatureDict
 
+import kaleido
+#https://github.com/plotly/Kaleido/issues/402
+kaleido.get_chrome_sync()
+
 logger = logging.getLogger(__name__)
 
 class Explainer:

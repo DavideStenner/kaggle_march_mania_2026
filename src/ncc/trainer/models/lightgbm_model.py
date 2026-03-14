@@ -162,7 +162,7 @@ class LightGBMModel(BaseModel):
         with open(feature_info_path, 'r') as f:
             self.feature_dict = json.load(f)
         
-        with open(os.path.join(self.experiment_path, 'models', self.MODEL_NAME, 'best_result.json'), 'w') as f:
+        with open(os.path.join(self.experiment_path, 'models', self.MODEL_NAME, 'best_result.json'), 'r') as f:
             best_result = json.load(f)
 
         logger.info(f"Starting training on all data")
@@ -195,11 +195,11 @@ class LightGBMModel(BaseModel):
             )
             training_kwargs = {
                 'callbacks': callbacks_list,
-                'valid_sets': [test_data],
+                'valid_sets': [test_matrix],
                 'valid_names': ['test']
             }
         elif os.environ['PROJECT_STAGE'] == 'stage_2':
-            logger.info(f'Starting training on all data without validation set and using {best_result['best_epoch']}')
+            logger.info(f'Starting training on all data without validation set and using {best_result["best_epoch"]}')
             
         train_rows = train_data.select(pl.count()).collect().item()
         
@@ -224,7 +224,7 @@ class LightGBMModel(BaseModel):
             params=self.params,
             train_set=train_matrix, 
             num_boost_round=best_result['best_epoch'],
-            feval=brier_score # type: ignore
+            feval=brier_score, # type: ignore
             **training_kwargs
         )
 

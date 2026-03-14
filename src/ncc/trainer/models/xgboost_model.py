@@ -160,7 +160,7 @@ class XgboostModel(BaseModel):
         with open(feature_info_path, 'r') as f:
             self.feature_dict = json.load(f)
         
-        with open(os.path.join(self.experiment_path, 'models', self.MODEL_NAME, 'best_result.json'), 'w') as f:
+        with open(os.path.join(self.experiment_path, 'models', self.MODEL_NAME, 'best_result.json'), 'r') as f:
             best_result = json.load(f)
 
         feature_types = [
@@ -197,7 +197,7 @@ class XgboostModel(BaseModel):
             }
             
         elif os.environ['PROJECT_STAGE'] == 'stage_2':
-            logger.info(f'Starting training on all data without validation set and using {best_result['best_epoch']}')
+            logger.info(f'Starting training on all data without validation set and using {best_result["best_epoch"]}')
             
         train_rows = train_data.select(pl.count()).collect().item()
         
