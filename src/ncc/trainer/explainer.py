@@ -123,12 +123,21 @@ class Explainer:
         best_score = top_progress_df[f'average_{metric}'][0]
         best_std = top_progress_df[f'std_{metric}'][0]
         
-        logger.info(f'Best epoch: {best_epoch}, CV-{metric}: {best_score:.5f} ± {best_std:.5f}')
-
         best_result = {
             'best_epoch': best_epoch+1,
             'best_score': best_score
         }
+        
+        if os.environ['PROJECT_STAGE'] == 'stage_1':
+            best_score_test = top_progress_df[f'average_{metric}_test'][0]
+            best_std_test = top_progress_df[f'std_{metric}_test'][0]
+            logger.info(f'Best epoch: {best_epoch}, CV-{metric}: {best_score:.5f} ± {best_std:.5f}, Test-{metric}: {best_score_test:.5f} ± {best_std_test:.5f}')
+            
+            best_result['best_score_test'] = best_score_test
+            
+        else:
+            logger.info(f'Best epoch: {best_epoch}, CV-{metric}: {best_score:.5f} ± {best_std:.5f}')
+
         return best_result    
     
     @staticmethod

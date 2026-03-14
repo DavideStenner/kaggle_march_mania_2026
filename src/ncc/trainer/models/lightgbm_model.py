@@ -283,7 +283,14 @@ class LightGBMModel(BaseModel):
                     for i in range(self.n_fold)
                 }
             )
-
+            if os.environ['PROJECT_STAGE'] == 'stage_1':
+                progress_dict.update(
+                    {
+                        f"{metric_}_test_fold_{i}": self.progress_list[i]['test'][metric_]
+                        for i in range(self.n_fold)
+                    }
+                )
+                
         progress_df = pl.DataFrame(progress_dict)
         
         for metric_ in list_metric:
@@ -292,5 +299,10 @@ class LightGBMModel(BaseModel):
                 pl.mean_horizontal([f'{metric_}_fold_{i}' for i in range(self.n_fold)]).alias(f"average_{metric_}"),
                 pl.concat_list([f'{metric_}_fold_{i}' for i in range(self.n_fold)]).list.std().alias(f"std_{metric_}")
             )
+            if os.environ['PROJECT_STAGE'] == 'stage_1':
+                progress_df = progress_df.with_columns(
+                    pl.mean_horizontal([f'{metric_}_test_fold_{i}' for i in range(self.n_fold)]).alias(f"average_{metric_}_test"),
+                    pl.concat_list([f'{metric_}_test_fold_{i}' for i in range(self.n_fold)]).list.std().alias(f"std_{metric_}_test")
+                )
             
         return progress_df
