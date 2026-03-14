@@ -20,7 +20,8 @@ ROL_STAT_TO_DIFF = ["FGM", "FGA", "FGM3", "FGA3", "FTM", "FTA", "OR", "DR", "Ast
 
 FEATURE_LIST += (
     [f"upper_{stat}_rolmean_season" for stat in STAT_COLUMNS] + [f"lower_{stat}_rolmean_season" for stat in STAT_COLUMNS] +
-    [f"{col}_rolmean_season_diff" for col in ROL_STAT_TO_DIFF] + ['Seed_diff', 'upper_team_Seed', 'lower_team_Seed']
+    [f"{col}_rolmean_season_diff" for col in ROL_STAT_TO_DIFF] + ['Seed_diff', 'upper_team_Seed', 'lower_team_Seed'] + 
+    ['Elo_diff', 'upper_team_elo', 'lower_team_elo']
 )
 INDEX_COL_LIST = ['lower_team_TeamID', 'upper_team_TeamID', 'ID']
 NCAA_MIN_DAY_NUM, NCAA_MAX_DAY_NUM = 134, 154
@@ -29,6 +30,133 @@ NCAA_MIN_DAY_NUM, NCAA_MAX_DAY_NUM = 134, 154
 class DefaultTransformation(BaseGoldTransformation):
     """Default transformation - passes data through with minimal changes"""
 
+    def _team_season_elo(self, df: pl.DataFrame, inference: bool) -> pl.DataFrame:
+        import polars as pl
+
+        BASE_ELO = 1000
+        ELO_WIDTH = 400
+        K_FACTOR = 100
+
+
+        def expected_result(elo_a, elo_b):
+            return 1.0 / (1 + 10 ** ((elo_b - elo_a) / ELO_WIDTH))
+
+
+        def update_elo(winner_elo, loser_elo):
+            expected_win = expected_result(winner_elo, loser_elo)
+            change = K_FACTOR * (1 - expected_win)
+            return winner_elo + change, loser_elo - change
+        
+        
+        logger.info('Calculating elo stats')
+        starting_columns = df.schema.names()
+        starting_rows = get_number_of_rows(df)
+        
+        df = df.sort(["Gender", "Season", "DayNum"])
+
+        elos_list: list[dict] = []
+
+        for (gender, season), season_df in df.group_by(["Gender", "Season"]):
+
+            season_df = season_df.sort("DayNum")
+
+            teams = set(season_df["lower_team_TeamID"]) | set(season_df["upper_team_TeamID"])
+            elo_dict = {team: BASE_ELO for team in teams}
+
+            for row in season_df.iter_rows(named=True):
+
+                if row["target"] == 1:
+                    w_team = row["lower_team_TeamID"]
+                    l_team = row["upper_team_TeamID"]
+                else:
+                    w_team = row["upper_team_TeamID"]
+                    l_team = row["lower_team_TeamID"]
+
+                w_elo = elo_dict[w_team]
+                l_elo = elo_dict[l_team]
+
+                #add elos info of previous game
+                elos_list.append({
+                    "Gender": gender,
+                    "Season": season,
+                    "DayNum": row["DayNum"],
+                    "TeamID": w_team,
+                    "TeamElo": w_elo
+                })
+                elos_list.append({
+                    "Gender": gender,
+                    "Season": season,
+                    "DayNum": row["DayNum"],
+                    "TeamID": l_team,
+                    "TeamElo": l_elo                    
+                })
+                #update elo
+                w_new, l_new = update_elo(w_elo, l_elo)
+
+                elo_dict[w_team] = w_new
+                elo_dict[l_team] = l_new
+                
+        #create dataframe
+        elos_df = pl.DataFrame(elos_list)
+        
+        #need to reset tournament to have zero data leakage
+        elos_df = (
+            elos_df
+            .with_columns(
+                #first day of tournament has all regular information
+                pl.when(pl.col('DayNum') <= NCAA_MIN_DAY_NUM)
+                .then(pl.col('TeamElo'))
+                .when(pl.col('DayNum') > NCAA_MIN_DAY_NUM)
+                .then(None)
+                .otherwise(-10000)
+                .alias('TeamElo')
+            )
+            .sort(['Season', 'Gender', 'DayNum', 'TeamID'])
+            .with_columns(
+                pl.col('TeamElo')
+                .forward_fill()
+                .over(['Season', 'Gender', 'TeamID'])
+            )
+        )
+        #check if any error
+        if elos_df.filter(pl.col('TeamElo')<0).height > 0:
+            raise ValueError("Negative Elo scores found after forward fill!")
+
+        if inference:
+            elos_df = elos_df.unique()
+
+        df = df.join(
+            elos_df.rename({
+                'TeamID': 'lower_team_TeamID',
+                'TeamElo': 'lower_team_elo'
+            }),
+            on=['Season', 'Gender', 'DayNum', 'lower_team_TeamID'],
+            how='left'
+        )
+        if get_number_of_rows(df) != starting_rows:
+            logger.info(df.columns)
+            logger.error(f"Number of rows changed after joining lower team stats: {starting_rows} -> {get_number_of_rows(df)}")
+            raise ValueError("Number of rows changed after joining lower team stats!")
+        
+        # Join for upper team
+        logger.info('Joining running stats back to matchup data for upper team')
+        df = df.join(
+            elos_df.rename({
+                'TeamID': 'upper_team_TeamID',
+                'TeamElo': 'upper_team_elo'
+            }),
+            on=['Season', 'Gender', 'DayNum', 'upper_team_TeamID'],
+            how='left'
+        )
+        if get_number_of_rows(df) != starting_rows:
+            logger.error(f"Number of rows changed after joining upper team stats: {starting_rows} -> {get_number_of_rows(df)}")
+            raise ValueError("Number of rows changed after joining upper team stats!")
+
+        ending_columns = df.schema.names()
+
+        logger.info(f"Added {len(set(ending_columns) - set(starting_columns))} team season elo stats")
+        return df
+    
     def _team_season_diff_stats(self, df: pl.DataFrame, inference: bool) -> pl.DataFrame:
         logger.info('Calculating diff stats')
         starting_columns = df.schema.names()
@@ -42,7 +170,8 @@ class DefaultTransformation(BaseGoldTransformation):
                     ).alias(f'{col}_rolmean_season_diff')
                     for col in ROL_STAT_TO_DIFF
                 ],
-                (pl.col('lower_team_Seed') - pl.col('upper_team_Seed')).alias('Seed_diff')
+                (pl.col('lower_team_Seed') - pl.col('upper_team_Seed')).alias('Seed_diff'),
+                (pl.col('lower_team_elo') - pl.col('upper_team_elo')).alias('Elo_diff')
             )
         )
         ending_columns = df.schema.names()
@@ -228,6 +357,7 @@ class DefaultTransformation(BaseGoldTransformation):
         )
         
         df = self._team_season_running_stats(df, inference)
+        df = self._team_season_elo(df, inference)
         df = self._team_season_diff_stats(df, inference)
         
         df = df.drop(
