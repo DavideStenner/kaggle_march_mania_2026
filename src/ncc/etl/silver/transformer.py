@@ -209,8 +209,13 @@ class Transformer(BaseTransformer):
                     for col in [
                         "FGM", "FGA", "FGM3", "FGA3", "FTM", "FTA", 
                         "OR", "DR", "Ast", "TO", "Stl", "Blk", "PF",
-                        "Score"
+                        "Score", 'Points', 'Rebounds', 'FGM2', 'FGA2'
                     ]
+                    for team in ['lower', 'upper']
+                ],
+                *[
+                    pl.lit(None).alias(f'{team}_{col}').cast(pl.Float32)
+                    for col in ['FGPerc', 'FG3Perc', 'FTPerc', 'FGM2Perc']
                     for team in ['lower', 'upper']
                 ],
                 *[

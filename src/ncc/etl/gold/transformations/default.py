@@ -15,8 +15,8 @@ FEATURE_LIST = [
     "lower_team_NumRegularSeasonCoaches", "lower_team_RegularCoachChangeDayNum", "lower_team_NumCoachesPerSeason_PrevSeason", 
 ]
 BASE_STAT_COLUMNS = ["FGM", "FGA", "FGM3", "FGA3", "FTM", "FTA", "OR", "DR", "Ast", "TO", "Stl", "Blk", "PF", "Score"]
-STAT_COLUMNS = BASE_STAT_COLUMNS + ["gapscore", "win", 'loose']
-ROL_STAT_TO_DIFF = ["FGM", "FGA", "FGM3", "FGA3", "FTM", "FTA", "OR", "DR", "Ast", "TO", "Stl", "Blk", "PF", "Score", "gapscore", "win", "loose"]
+STAT_COLUMNS = BASE_STAT_COLUMNS + ["gapscore", "win", 'loose'] + ['Points', 'Rebounds', 'FGM2', 'FGA2', 'FGPerc', 'FG3Perc', 'FTPerc', 'FGM2Perc']
+ROL_STAT_TO_DIFF = STAT_COLUMNS
 
 FEATURE_LIST += (
     [f"upper_{stat}_rolmean_season" for stat in STAT_COLUMNS] + [f"lower_{stat}_rolmean_season" for stat in STAT_COLUMNS] +

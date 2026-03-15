@@ -83,11 +83,48 @@ def get_regularseasoncompactresults(data: pl.DataFrame, gender: str) -> pl.DataF
 def get_regularseasondetailedresults(data: pl.DataFrame, gender: str) -> pl.DataFrame:
     additional_count_columns = [
         "FGM", "FGA", "FGM3", "FGA3", "FTM", "FTA", "OR", "DR", "Ast", "TO", "Stl", "Blk", "PF"
+    ] + [
+        'Points', 'Rebounds', 'FGM2', 'FGA2'
     ]
+    additional_float_columns = ['FGPerc', 'FG3Perc', 'FTPerc', 'FGM2Perc']
     data = (
         data
         #not available for inference
         .drop(['WLoc'])
+        .with_columns(
+            *[
+                ((pl.col(T + 'FGM') - pl.col(T + 'FGM3')) * 2 + 3 * pl.col(T + 'FGM3') + pl.col(T + 'FTM')).alias(T + 'Points').cast(pl.Int16)
+                for T in ['W', 'L']
+            ],
+            *[
+                (pl.col(T + 'OR') + pl.col(T + 'DR')).alias(T + 'Rebounds').cast(pl.Int16)
+                for T in ['W', 'L']
+            ],
+            *[
+                (pl.col(T + 'FGM') - pl.col(T + 'FGM3')).alias(T + 'FGM2').cast(pl.Int16)
+                for T in ['W', 'L']
+            ],
+            *[
+                (pl.col(T + 'FGA') - pl.col(T + 'FGA3')).alias(T + 'FGA2').cast(pl.Int16)
+                for T in ['W', 'L']
+            ],
+            *[
+                (pl.col(T + 'FGM')/pl.col(T + 'FGA')).alias(T + 'FGPerc').cast(pl.Float32)
+                for T in ['W', 'L']
+            ],
+            *[
+                (pl.col(T + 'FGM3')/pl.col(T + 'FGA3')).alias(T + 'FG3Perc').cast(pl.Float32)
+                for T in ['W', 'L']
+            ],
+            *[
+                (pl.col(T + 'FTM')/pl.col(T + 'FTA')).alias(T + 'FTPerc').cast(pl.Float32)
+                for T in ['W', 'L']
+            ],
+            *[
+                ((pl.col(T + 'FGM') - pl.col(T + 'FGM3'))/(pl.col(T + 'FGA') - pl.col(T + 'FGA3'))).alias(T + 'FGM2Perc').cast(pl.Float32)
+                for T in ['W', 'L']
+            ]
+        )
         .with_columns(
             pl.col('Season').cast(pl.UInt16),
             pl.col('DayNum').cast(pl.UInt8),
@@ -113,7 +150,6 @@ def get_regularseasondetailedresults(data: pl.DataFrame, gender: str) -> pl.Data
             pl.min_horizontal('WTeamID', 'LTeamID').alias('lower_team_TeamID'),
             pl.max_horizontal('WTeamID', 'LTeamID').alias('upper_team_TeamID')
         )
-        #TO DO ADD AUGMENTATION BY SWAPPING TEAM ID
         .with_columns(
             # check lower team information
             [
@@ -121,14 +157,14 @@ def get_regularseasondetailedresults(data: pl.DataFrame, gender: str) -> pl.Data
                 .then(pl.col("W" + col_name))
                 .otherwise(pl.col("L" + col_name))
                 .alias('lower_' + col_name)
-                for col_name in additional_count_columns + ['Score']
+                for col_name in additional_count_columns + additional_float_columns + ['Score']
             ] +
             [
                 pl.when(pl.col('WTeamID') == pl.col('upper_team_TeamID'))
                 .then(pl.col("W" + col_name))
                 .otherwise(pl.col("L" + col_name))
                 .alias('upper_' + col_name)
-                for col_name in additional_count_columns + ['Score']
+                for col_name in additional_count_columns + additional_float_columns + ['Score']
             ]
         )
         # add target
@@ -141,8 +177,8 @@ def get_regularseasondetailedresults(data: pl.DataFrame, gender: str) -> pl.Data
         )
         .drop(
             ['WTeamID', 'LTeamID', 'WScore', 'LScore'] +
-            ["W" + col_name for col_name in additional_count_columns] +
-            ["L" + col_name for col_name in additional_count_columns]
+            ["W" + col_name for col_name in additional_count_columns + additional_float_columns] +
+            ["L" + col_name for col_name in additional_count_columns + additional_float_columns]
         )
     )
     return data
@@ -151,10 +187,47 @@ def get_regularseasondetailedresults(data: pl.DataFrame, gender: str) -> pl.Data
 def get_ncaatourneydetailedresults(data: pl.DataFrame, gender: str) -> pl.DataFrame:
     additional_count_columns = [
         "FGM", "FGA", "FGM3", "FGA3", "FTM", "FTA", "OR", "DR", "Ast", "TO", "Stl", "Blk", "PF"
+    ] + [
+        'Points', 'Rebounds', 'FGM2', 'FGA2'
     ]
+    additional_float_columns = ['FGPerc', 'FG3Perc', 'FTPerc', 'FGM2Perc']
     data = (
         data
         .drop(['WLoc'])
+        .with_columns(
+            *[
+                ((pl.col(T + 'FGM') - pl.col(T + 'FGM3')) * 2 + 3 * pl.col(T + 'FGM3') + pl.col(T + 'FTM')).alias(T + 'Points').cast(pl.Int16)
+                for T in ['W', 'L']
+            ],
+            *[
+                (pl.col(T + 'OR') + pl.col(T + 'DR')).alias(T + 'Rebounds').cast(pl.Int16)
+                for T in ['W', 'L']
+            ],
+            *[
+                (pl.col(T + 'FGM') - pl.col(T + 'FGM3')).alias(T + 'FGM2').cast(pl.Int16)
+                for T in ['W', 'L']
+            ],
+            *[
+                (pl.col(T + 'FGA') - pl.col(T + 'FGA3')).alias(T + 'FGA2').cast(pl.Int16)
+                for T in ['W', 'L']
+            ],
+            *[
+                (pl.col(T + 'FGM')/pl.col(T + 'FGA')).alias(T + 'FGPerc').cast(pl.Float32)
+                for T in ['W', 'L']
+            ],
+            *[
+                (pl.col(T + 'FGM3')/pl.col(T + 'FGA3')).alias(T + 'FG3Perc').cast(pl.Float32)
+                for T in ['W', 'L']
+            ],
+            *[
+                (pl.col(T + 'FTM')/pl.col(T + 'FTA')).alias(T + 'FTPerc').cast(pl.Float32)
+                for T in ['W', 'L']
+            ],
+            *[
+                ((pl.col(T + 'FGM') - pl.col(T + 'FGM3'))/(pl.col(T + 'FGA') - pl.col(T + 'FGA3'))).alias(T + 'FGM2Perc').cast(pl.Float32)
+                for T in ['W', 'L']
+            ]
+        )
         .with_columns(
             pl.col('Season').cast(pl.UInt16),
             pl.col('DayNum').cast(pl.UInt8),
@@ -188,14 +261,14 @@ def get_ncaatourneydetailedresults(data: pl.DataFrame, gender: str) -> pl.DataFr
                 .then(pl.col("W" + col_name))
                 .otherwise(pl.col("L" + col_name))
                 .alias('lower_' + col_name)
-                for col_name in additional_count_columns + ['Score']
+                for col_name in additional_count_columns + additional_float_columns + ['Score']
             ] +
             [
                 pl.when(pl.col('WTeamID') == pl.col('upper_team_TeamID'))
                 .then(pl.col("W" + col_name))
                 .otherwise(pl.col("L" + col_name))
                 .alias('upper_' + col_name)
-                for col_name in additional_count_columns + ['Score']
+                for col_name in additional_count_columns + additional_float_columns + ['Score']
             ]
         )
         # add target
@@ -208,8 +281,8 @@ def get_ncaatourneydetailedresults(data: pl.DataFrame, gender: str) -> pl.DataFr
         )
         .drop(
             ['WTeamID', 'LTeamID', 'WScore', 'LScore'] +
-            ["W" + col_name for col_name in additional_count_columns] +
-            ["L" + col_name for col_name in additional_count_columns]
+            ["W" + col_name for col_name in additional_count_columns + additional_float_columns] +
+            ["L" + col_name for col_name in additional_count_columns + additional_float_columns]
         )
     )
     return data
