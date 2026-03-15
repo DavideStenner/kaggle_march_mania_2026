@@ -23,6 +23,7 @@ class Orchestrator:
         "create_experiment": "scripts/create_experiment.py",
         "ingestion": "scripts/etl.py",
         "train": "scripts/train.py",
+        "inference": "scripts/inference.py",
     }
 
     def __init__(self, experiment: str):
@@ -87,6 +88,11 @@ class Orchestrator:
             "-m", os.getenv("MODEL_NAME", "lightgbm"),
             "-nf", os.getenv("N_FOLD", "5"),
             "-le", os.getenv("LOG_EVALUATION", "10"),
+        )
+
+        self.run_step(
+            "inference",
+            "-m", os.getenv("MODEL_NAME", "lightgbm"),
         )
 
 def main():
