@@ -206,20 +206,21 @@ class Transformer(BaseTransformer):
                 pl.lit('NCAA').alias('SeasonType').cast(pl.Utf8),
                 *[
                     pl.lit(None).alias(f'{team}_{col}').cast(pl.Int16) 
-                    for col in [
-                        "FGM", "FGA", "FGM3", "FGA3", "FTM", "FTA", 
-                        "OR", "DR", "Ast", "TO", "Stl", "Blk", "PF",
-                        "Score", 'Points', 'Rebounds', 'FGM2', 'FGA2'
-                    ]
+                    for col in (
+                        [
+                            "FGM", "FGA", "FGM3", "FGA3", "FTM", "FTA", 
+                            "OR", "DR", "Ast", "TO", "Stl", "Blk", "PF",
+                            "Score", "NumOT"
+                        ] + NEW_MATCH_INT_COLUMNS
+                    )
                     for team in ['lower', 'upper']
                 ],
                 *[
                     pl.lit(None).alias(f'{team}_{col}').cast(pl.Float32)
-                    for col in ['FGPerc', 'FG3Perc', 'FTPerc', 'FGM2Perc']
+                    for col in NEW_MATCH_FLOAT_COLUMNS
                     for team in ['lower', 'upper']
                 ],
                 *[
-                    pl.lit(None).alias('NumOT').cast(pl.UInt8),
                     pl.lit(None).alias('target').cast(pl.UInt8),
                 ]
             )
