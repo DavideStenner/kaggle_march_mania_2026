@@ -85,7 +85,6 @@ class Orchestrator:
         self.run_step(
             "train",
             "-m", os.getenv("MODEL_NAME", "lightgbm"),
-            "-p", MODEL_PARAMS_PATH_DICT[os.getenv("MODEL_NAME", "lightgbm")],
             "-nf", os.getenv("N_FOLD", "5"),
             "-le", os.getenv("LOG_EVALUATION", "10"),
         )
