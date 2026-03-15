@@ -69,6 +69,9 @@ if __name__ == "__main__":
 
     setup_logger(experiment=args.experiment, filename="train.log")
     
+    model_list = [model.strip() for model in args.model.split(",")]
+    logger.info(f"Models to train: {model_list}")
+    
     for model in args.model.split(","):
         
         logger.info(f"Starting training for model: {model.strip()}")
