@@ -16,7 +16,8 @@ dependencies = [
     "plotly",
     "kaleido",
     "xlsxwriter",
-    "xgboost"
+    "xgboost",
+    "nbformat"
 ]
 
 [tool.setuptools]
