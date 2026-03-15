@@ -235,6 +235,19 @@ class XgboostModel(BaseModel):
 
         self.model_all = model
     
+    def predict(self, data: NDArray[np.float64], model: xgb.Booster, num_iteration: int) -> NDArray[np.float64]:
+        feature_types = [
+            'c' if col in self.feature_dict['categorical_list'] else 'q'
+            for col in self.feature_dict['feature_list']
+        ]
+        dmatrix = xgb.DMatrix(
+            data,
+            feature_names=self.feature_dict['feature_list'],
+            feature_types=feature_types,
+            enable_categorical=True
+        )
+        return model[:num_iteration].predict(dmatrix)  # type: ignore
+
     def get_feature_importance(self, iteration: int) -> pl.DataFrame:
         # Collect feature importances from all folds
         importance_data: dict[str, Any] = {

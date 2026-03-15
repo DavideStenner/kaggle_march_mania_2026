@@ -1,10 +1,12 @@
 import os
 import pickle
 
+import numpy as np
 import polars as pl
 
 from abc import ABC, abstractmethod
 from typing import Any, ClassVar
+from numpy.typing import NDArray
 
 from ...etl.gold.transformations.base import FeatureDict
 
@@ -30,6 +32,10 @@ class BaseModel(ABC):
     def train_full(self, *args, **kwargs) -> None:
         pass
     
+    @abstractmethod
+    def predict(self, data: NDArray[np.float64], model: Any, num_iteration: int) -> NDArray[np.float64]:
+        pass
+
     @abstractmethod
     def get_feature_importance(self, *args, **kwargs) -> pl.DataFrame: 
         pass

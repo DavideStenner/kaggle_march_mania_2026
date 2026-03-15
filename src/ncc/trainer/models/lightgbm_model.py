@@ -238,6 +238,9 @@ class LightGBMModel(BaseModel):
 
         self.model_all = model
 
+    def predict(self, data: NDArray[np.float64], model: lgb.Booster, num_iteration: int) -> NDArray[np.float64]:
+        return model.predict(data, num_iteration=num_iteration)  # type: ignore
+
     def get_feature_importance(self, iteration: int) -> pl.DataFrame:
         # Collect feature importances from all folds
         importance_data: dict[str, Any] = {
