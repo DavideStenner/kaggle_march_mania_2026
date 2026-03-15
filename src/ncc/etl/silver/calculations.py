@@ -18,7 +18,10 @@ NEW_MATCH_FLOAT_COLUMNS = [
 ]
 NEW_MATCH_STATS_COLUMNS = NEW_MATCH_INT_COLUMNS + NEW_MATCH_FLOAT_COLUMNS
 
-
+SWAP_WL_DICT = {
+    'W': 'L',
+    'L': 'W'
+}
 def _get_match_stats(data: pl.DataFrame) -> pl.DataFrame:
     data = (
         data
@@ -45,77 +48,116 @@ def _get_match_stats(data: pl.DataFrame) -> pl.DataFrame:
             ],
             # FGPerc = FGM / FGA
             *[
-                (pl.col(T + 'FGM')/pl.col(T + 'FGA')).alias(T + 'FGPerc').cast(pl.Float32)
+                pl.when(pl.col(T + 'FGA') != 0)
+                .then(pl.col(T + 'FGM')/pl.col(T + 'FGA'))
+                .otherwise(None)
+                .alias(T + 'FGPerc').cast(pl.Float32)
                 for T in ['W', 'L']
             ],
             # FG3Perc = FGM3 / FGA3
             *[
-                (pl.col(T + 'FGM3')/pl.col(T + 'FGA3')).alias(T + 'FG3Perc').cast(pl.Float32)
+                pl.when(pl.col(T + 'FGA3') != 0)
+                .then(pl.col(T + 'FGM3')/pl.col(T + 'FGA3'))
+                .otherwise(None)
+                .alias(T + 'FG3Perc').cast(pl.Float32)
                 for T in ['W', 'L']
             ],
             # FTPerc = FTM / FTA
             *[
-                (pl.col(T + 'FTM')/pl.col(T + 'FTA')).alias(T + 'FTPerc').cast(pl.Float32)
+                pl.when(pl.col(T + 'FTA') != 0)
+                .then(pl.col(T + 'FTM')/pl.col(T + 'FTA'))
+                .otherwise(None)
+                .alias(T + 'FTPerc').cast(pl.Float32)
                 for T in ['W', 'L']
             ],
             # FGM2% = (FGM - FGM3) / (FGA - FGA3)
             *[
-                ((pl.col(T + 'FGM') - pl.col(T + 'FGM3'))/(pl.col(T + 'FGA') - pl.col(T + 'FGA3'))).alias(T + 'FGM2Perc').cast(pl.Float32)
+                pl.when((pl.col(T + 'FGA') - pl.col(T + 'FGA3')) != 0)
+                .then((pl.col(T + 'FGM') - pl.col(T + 'FGM3'))/(pl.col(T + 'FGA') - pl.col(T + 'FGA3')))
+                .otherwise(None)
+                .alias(T + 'FGM2Perc').cast(pl.Float32)
                 for T in ['W', 'L']
             ],
             # eFG = (FGM + 0.5*FGM3) / FGA
             *[
-                ((pl.col(T + 'FGM') + 0.5 * pl.col(T + 'FGM3')) / pl.col(T + 'FGA')).alias(T + 'eFG').cast(pl.Float32)
+                pl.when(pl.col(T + 'FGA') != 0)
+                .then((pl.col(T + 'FGM') + 0.5 * pl.col(T + 'FGM3')) / pl.col(T + 'FGA'))
+                .otherwise(None)
+                .alias(T + 'eFG').cast(pl.Float32)
                 for T in ['W', 'L']
             ],
             # Three_rate = FGA3 / FGA
             *[
-                (pl.col(T + 'FGA3') / pl.col(T + 'FGA')).alias(T + 'ThreeRate').cast(pl.Float32)
+                pl.when(pl.col(T + 'FGA') != 0)
+                .then(pl.col(T + 'FGA3') / pl.col(T + 'FGA'))
+                .otherwise(None)
+                .alias(T + 'ThreeRate').cast(pl.Float32)
                 for T in ['W', 'L']
             ],
             # FT_rate = FTA / FGA
             *[
-                (pl.col(T + 'FTA') / pl.col(T + 'FGA')).alias(T + 'FTRate').cast(pl.Float32)
+                pl.when(pl.col(T + 'FGA') != 0)
+                .then(pl.col(T + 'FTA') / pl.col(T + 'FGA'))
+                .otherwise(None)
+                .alias(T + 'FTRate').cast(pl.Float32)
                 for T in ['W', 'L']
             ],
             # Two_rate = (FGA - FGA3) / FGA
             *[
-                ((pl.col(T + 'FGA') - pl.col(T + 'FGA3')) / pl.col(T + 'FGA')).alias(T + 'TwoRate').cast(pl.Float32)
+                pl.when(pl.col(T + 'FGA') != 0)
+                .then((pl.col(T + 'FGA') - pl.col(T + 'FGA3')) / pl.col(T + 'FGA'))
+                .otherwise(None)
+                .alias(T + 'TwoRate').cast(pl.Float32)
                 for T in ['W', 'L']
             ],
             # OR_rate = OR / (OR + OppDR)
             *[
-                (pl.col(T + 'OR') / (pl.col(T + 'OR') + pl.col(T.replace('W', 'L') + 'DR'))).alias(T + 'ORRate').cast(pl.Float32)
+                pl.when((pl.col(T + 'OR') + pl.col(SWAP_WL_DICT[T] + 'DR')) != 0)
+                .then(pl.col(T + 'OR') / (pl.col(T + 'OR') + pl.col(SWAP_WL_DICT[T] + 'DR')))
+                .otherwise(None)
+                .alias(T + 'ORRate').cast(pl.Float32)
                 for T in ['W', 'L']
             ],
             # DR_rate = DR / (DR + OppOR)
             *[
-                (pl.col(T + 'DR') / (pl.col(T + 'DR') + pl.col(T.replace('W', 'L') + 'OR'))).alias(T + 'DRRate').cast(pl.Float32)
+                pl.when((pl.col(T + 'DR') + pl.col(SWAP_WL_DICT[T] + 'OR')) != 0)
+                .then(pl.col(T + 'DR') / (pl.col(T + 'DR') + pl.col(SWAP_WL_DICT[T] + 'OR')))
+                .otherwise(None)
+                .alias(T + 'DRRate').cast(pl.Float32)
                 for T in ['W', 'L']
             ],
             # Reb_margin = (OR + DR) - (OppOR + OppDR)
             *[
-                ((pl.col(T + 'OR') + pl.col(T + 'DR')) - (pl.col(T.replace('W', 'L') + 'OR') + pl.col(T.replace('W', 'L') + 'DR'))).alias(T + 'RebMargin').cast(pl.Int16)
+                ((pl.col(T + 'OR') + pl.col(T + 'DR')) - (pl.col(SWAP_WL_DICT[T] + 'OR') + pl.col(SWAP_WL_DICT[T] + 'DR'))).alias(T + 'RebMargin').cast(pl.Int16)
                 for T in ['W', 'L']
             ],
             # AST_rate = AST / FGM
             *[
-                (pl.col(T + 'Ast') / pl.col(T + 'FGM')).alias(T + 'ASTRate').cast(pl.Float32)
+                pl.when(pl.col(T + 'FGM') != 0)
+                .then(pl.col(T + 'Ast') / pl.col(T + 'FGM'))
+                .otherwise(None)
+                .alias(T + 'ASTRate').cast(pl.Float32)
                 for T in ['W', 'L']
             ],
             # AST_TO = AST / TO
             *[
-                (pl.col(T + 'Ast') / pl.col(T + 'TO')).alias(T + 'AST_TO').cast(pl.Float32)
+                pl.when(pl.col(T + 'TO') != 0)
+                .then(pl.col(T + 'Ast') / pl.col(T + 'TO'))
+                .otherwise(None)
+                .alias(T + 'AST_TO').cast(pl.Float32)
                 for T in ['W', 'L']
             ],
             # TO_rate = TO / Poss
             *[
-                (pl.col(T + 'TO') / (2*(pl.col(T + 'FGA') + 0.44*pl.col(T + 'FTA')))).alias(T + 'TO_Rate').cast(pl.Float32)
+                pl.when((2*(pl.col(T + 'FGA') + 0.44*pl.col(T + 'FTA'))) != 0)
+                .then(pl.col(T + 'TO') / (2*(pl.col(T + 'FGA') + 0.44*pl.col(T + 'FTA'))))
+                .otherwise(None)
+                .alias(T + 'TO_Rate').cast(pl.Float32)
                 for T in ['W', 'L']
             ],
             # TO_margin = OppTO - TO
             *[
-                (pl.col(T.replace('W', 'L') + 'TO') - pl.col(T + 'TO')).alias(T + 'TO_Margin').cast(pl.Float32)
+                (pl.col(SWAP_WL_DICT[T] + 'TO') - pl.col(T + 'TO')).alias(T + 'TO_Margin').cast(pl.Float32)
                 for T in ['W', 'L']
             ], 
             # Poss = FGA - OR + TO + 0.44*FTA
@@ -127,17 +169,26 @@ def _get_match_stats(data: pl.DataFrame) -> pl.DataFrame:
         .with_columns(
             # TS = Points / (2*(FGA + 0.44*FTA))
             *[
-                (pl.col(T + 'Points') / (2*(pl.col(T + 'FGA') + 0.44*pl.col(T + 'FTA')))).alias(T + 'TS').cast(pl.Float32)
+                pl.when((2*(pl.col(T + 'FGA') + 0.44*pl.col(T + 'FTA'))) != 0)
+                .then(pl.col(T + 'Points') / (2*(pl.col(T + 'FGA') + 0.44*pl.col(T + 'FTA'))))
+                .otherwise(None)
+                .alias(T + 'TS').cast(pl.Float32)
                 for T in ['W', 'L']
             ],
             # OffRtg = 100 * Points / Poss
             *[
-                (100 * pl.col(T + 'Points') / pl.col(T + 'Poss')).alias(T + 'OffRtg').cast(pl.Float32)
+                pl.when(pl.col(T + 'Poss') != 0)
+                .then(100 * pl.col(T + 'Points') / pl.col(T + 'Poss'))
+                .otherwise(None)
+                .alias(T + 'OffRtg').cast(pl.Float32)
                 for T in ['W', 'L']
             ],
             # DefRtg = 100 * OppPoints / OppPoss
             *[
-                (100 * pl.col(T.replace('W', 'L') + 'Points') / pl.col(T.replace('W', 'L') + 'Poss')).alias(T + 'DefRtg').cast(pl.Float32)
+                pl.when(pl.col(SWAP_WL_DICT[T] + 'Poss') != 0)
+                .then(100 * pl.col(SWAP_WL_DICT[T] + 'Points') / pl.col(SWAP_WL_DICT[T] + 'Poss'))
+                .otherwise(None)
+                .alias(T + 'DefRtg').cast(pl.Float32)
                 for T in ['W', 'L']
             ],
         )
