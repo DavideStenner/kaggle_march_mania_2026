@@ -28,9 +28,16 @@ class FeatureBuilder(BaseFeatureBuilder):
         if string_columns:
             raise ValueError(f"DataFrame contains string columns: {string_columns}. Please encode them before proceeding.")
     
+    def no_infinite_values(self, df: pl.DataFrame, feature_list: list[str]) -> None:
+        for col in feature_list:
+            if df[col].dtype in [pl.Float32, pl.Float64]:
+                if df[col].is_infinite().any():
+                    raise ValueError(f"DataFrame contains infinite values in column: {col}. Please handle them before proceeding.")
+                
     def check_data_quality(self, df: pl.DataFrame, feature_dict: FeatureDict) -> None:
         self.check_no_string(df, feature_dict['feature_list'])
-    
+        self.no_infinite_values(df, feature_dict['feature_list'])
+        
     def process_submission(self, silver_folder: str, gold_folder: str, submission_file_name: str, strategy: str) -> None:
         """Process raw data for submission and return processed DataFrame"""
         logger.info("============================================================")
