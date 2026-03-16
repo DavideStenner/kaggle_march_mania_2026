@@ -4,6 +4,7 @@ from typing import Dict, Type, Any
 from .models.base_model import BaseModel
 from .models.lightgbm_model import LightGBMModel
 from .models.xgboost_model import XgboostModel
+from .models.catboost_model import CatBoostModel
 
 logger = logging.getLogger(__name__)
 
@@ -84,3 +85,4 @@ class ModelFactory:
 # Register default models
 ModelFactory.register('lightgbm', LightGBMModel)
 ModelFactory.register('xgboost', XgboostModel)
+ModelFactory.register('catboost', CatBoostModel)
