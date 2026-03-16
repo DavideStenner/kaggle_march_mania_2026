@@ -5,6 +5,7 @@ import json
 import numpy as np
 import polars as pl
 from dotenv import load_dotenv
+from sklearn.linear_model import LogisticRegression
 
 from ncc.utils.logger import setup_logger
 from ncc.trainer.model_factory import ModelFactory
@@ -55,6 +56,11 @@ if __name__ == "__main__":
         oof_preds_per_model: dict[str, np.ndarray] = {}
         test_preds_per_model: dict[str, np.ndarray] = {}
         test_preds_all_per_model: dict[str, np.ndarray] = {}
+        sub_preds_all_per_model: dict[str, np.ndarray] = {}
+
+        submission_path: str = os.path.join(experiment_path, os.environ["GOLD_FOLDER"], "SampleSubmissionStage2.parquet")
+        submission_data = pl.read_parquet(submission_path)
+        logger.info(f"Loaded submission data: {submission_data.shape[0]} rows")
 
         model_list = [model.strip() for model in args.models.split(",")]
         logger.info(f"Models to load and ensemble: {model_list}")
@@ -126,6 +132,13 @@ if __name__ == "__main__":
             logger.info(f"{model_name} Test Brier Score (model_all): {test_all_score:.6f}")
             test_preds_all_per_model[model_name] = test_all_preds
 
+            # Submission predictions (model_all)
+            X_sub = submission_data.select(feature_dict["feature_list"]).to_numpy()
+            sub_preds_all_per_model[model_name] = TrainedModel.predict(
+                X_sub, TrainedModel.model_all, num_iteration=best_iteration
+            )
+            logger.info(f"{model_name} Submission predictions generated ({len(X_sub)} rows)")
+
         # --- Ensemble ---
         stacked_oof = np.stack(list(oof_preds_per_model.values()))  # (n_models, n_train)
         ensemble_oof = np.nanmean(stacked_oof, axis=0)
@@ -147,9 +160,28 @@ if __name__ == "__main__":
         ensemble_test_all_score = _brier_score(ensemble_test_all, test_labels)
         logger.info(f"Ensemble Test Brier Score model_all ({', '.join(model_list)}): {ensemble_test_all_score:.6f}")
 
+        # --- Stacked LR meta-model ---
+        meta_oof = np.column_stack([oof_preds_per_model[m] for m in model_list])  # (n_train, n_models)
+        valid_lr_rows = ~np.isnan(meta_oof).any(axis=1)
+        lr_meta = LogisticRegression(max_iter=1000)
+        lr_meta.fit(meta_oof[valid_lr_rows], train_labels[valid_lr_rows])
+        
+        logger.info(f"Trained Logistic Regression: {lr_meta.coef_}")
+        
+        oof_lr_preds = np.full(len(train_data), np.nan)
+        oof_lr_preds[valid_lr_rows] = lr_meta.predict_proba(meta_oof[valid_lr_rows])[:, 1]
+        oof_lr_score = _brier_score(oof_lr_preds[valid_lr_rows], train_labels[valid_lr_rows])
+        logger.info(f"Stacked LR OOF Brier Score: {oof_lr_score:.6f}")
+
+        X_meta_test = np.column_stack([test_preds_all_per_model[m] for m in model_list])
+        test_lr_preds = lr_meta.predict_proba(X_meta_test)[:, 1]
+        test_lr_score = _brier_score(test_lr_preds, test_labels)
+        logger.info(f"Stacked LR Test Brier Score (model_all inputs): {test_lr_score:.6f}")
+
         # --- Save OOF predictions ---
         oof_df = train_data.select(index_cols + [target_col]).with_columns(
             pl.Series("oof_pred_ensemble", ensemble_oof),
+            pl.Series("oof_pred_stacked_lr", oof_lr_preds),
             *[
                 pl.Series(f"oof_pred_{model_name}", oof_preds_per_model[model_name])
                 for model_name in model_list
@@ -163,6 +195,7 @@ if __name__ == "__main__":
         test_df = test_data.select(index_cols + [target_col]).with_columns(
             pl.Series("pred_ensemble", ensemble_test),
             pl.Series("pred_ensemble_model_all", ensemble_test_all),
+            pl.Series("pred_stacked_lr", test_lr_preds),
             *[
                 pl.Series(f"pred_{model_name}", test_preds_per_model[model_name])
                 for model_name in model_list
@@ -181,6 +214,8 @@ if __name__ == "__main__":
             "ensemble_oof_brier": ensemble_oof_score,
             "ensemble_test_brier": ensemble_test_score,
             "ensemble_test_brier_model_all": ensemble_test_all_score,
+            "stacked_lr_oof_brier": oof_lr_score,
+            "stacked_lr_test_brier": test_lr_score,
         }
         for model_name in model_list:
             oof_m = oof_preds_per_model[model_name]
@@ -200,6 +235,16 @@ if __name__ == "__main__":
         with open(scores_path, "w") as f:
             json.dump(scores, f, indent=4)
         logger.info(f"Scores saved to {scores_path}")
+
+        # --- Save submission ---
+        X_meta_sub = np.column_stack([sub_preds_all_per_model[m] for m in model_list])
+        sub_lr_preds = lr_meta.predict_proba(X_meta_sub)[:, 1]
+        submission_df = submission_data.select(["ID"]).with_columns(
+            pl.Series("Pred", sub_lr_preds)
+        )
+        submission_output_path = os.path.join(experiment_path, "data", "inference", "submission.csv")
+        submission_df.sort('ID').write_csv(submission_output_path)
+        logger.info(f"Submission saved to {submission_output_path} ({len(submission_df)} rows)")
 
     elif os.environ["PROJECT_STAGE"] == "stage_2":
         raise NotImplementedError("stage_2 inference not implemented yet.")
