@@ -17,7 +17,10 @@ dependencies = [
     "kaleido",
     "xlsxwriter",
     "xgboost",
-    "nbformat"
+    "nbformat",
+    "catboost",
+    "pandas",
+    "pyarrow"
 ]
 
 [tool.setuptools]
