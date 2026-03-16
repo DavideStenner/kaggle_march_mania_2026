@@ -90,9 +90,8 @@ if __name__ == "__main__":
                 valid_data = fold_data.filter(pl.col("current_fold") == "v")
                 valid_indices = valid_data["__row_idx__"].to_numpy()
 
-                X_valid = valid_data.select(feature_dict["feature_list"]).to_numpy()
                 preds = TrainedModel.predict(
-                    X_valid, model=TrainedModel.model_list[fold_], 
+                    valid_data, model=TrainedModel.model_list[fold_], 
                     num_iteration=best_iteration
                 )
                 oof_preds[valid_indices] = preds
@@ -107,13 +106,11 @@ if __name__ == "__main__":
             # Save OOF predictions for this model
             oof_preds_per_model[model_name] = oof_preds
 
-            # Test predictions: average over all fold models
-            X_test = test_data.select(feature_dict["feature_list"]).to_numpy()
-            
+            # Test predictions: average over all fold models            
             fold_test_preds = np.stack(
                 [
                     TrainedModel.predict(
-                        X_test, TrainedModel.model_list[fold_], 
+                        test_data, TrainedModel.model_list[fold_], 
                         num_iteration=best_iteration
                     )
                     for fold_ in range(n_fold)
@@ -126,18 +123,17 @@ if __name__ == "__main__":
 
             # model_all predictions
             test_all_preds = TrainedModel.predict(
-                X_test, TrainedModel.model_all, num_iteration=best_iteration
+                test_data, TrainedModel.model_all, num_iteration=best_iteration
             )
             test_all_score = _brier_score(test_all_preds, test_labels)
             logger.info(f"{model_name} Test Brier Score (model_all): {test_all_score:.6f}")
             test_preds_all_per_model[model_name] = test_all_preds
 
             # Submission predictions (model_all)
-            X_sub = submission_data.select(feature_dict["feature_list"]).to_numpy()
             sub_preds_all_per_model[model_name] = TrainedModel.predict(
-                X_sub, TrainedModel.model_all, num_iteration=best_iteration
+                submission_data, TrainedModel.model_all, num_iteration=best_iteration
             )
-            logger.info(f"{model_name} Submission predictions generated ({len(X_sub)} rows)")
+            logger.info(f"{model_name} Submission predictions generated ({len(submission_data)} rows)")
 
         # --- Ensemble ---
         stacked_oof = np.stack(list(oof_preds_per_model.values()))  # (n_models, n_train)
