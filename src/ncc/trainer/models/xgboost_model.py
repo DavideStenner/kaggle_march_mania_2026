@@ -236,13 +236,13 @@ class XgboostModel(BaseModel):
 
         self.model_all = model
     
-    def predict(self, data: NDArray[np.float64], model: xgb.Booster, num_iteration: int) -> NDArray[np.float64]:
+    def predict(self, data: pl.DataFrame, model: xgb.Booster, num_iteration: int) -> NDArray[np.float64]:
         feature_types = [
             'c' if col in self.feature_dict['categorical_list'] else 'q'
             for col in self.feature_dict['feature_list']
         ]
         dmatrix = xgb.DMatrix(
-            data,
+            data=data.select(self.feature_dict['feature_list']).to_numpy(),
             feature_names=self.feature_dict['feature_list'],
             feature_types=feature_types,
             enable_categorical=True

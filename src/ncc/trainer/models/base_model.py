@@ -33,7 +33,7 @@ class BaseModel(ABC):
         pass
     
     @abstractmethod
-    def predict(self, data: NDArray[np.float64], model: Any, num_iteration: int) -> NDArray[np.float64]:
+    def predict(self, data: pl.DataFrame, model: Any, num_iteration: int) -> NDArray[np.float64]:
         pass
 
     @abstractmethod
