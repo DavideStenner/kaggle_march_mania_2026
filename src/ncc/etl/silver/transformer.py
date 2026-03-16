@@ -9,7 +9,7 @@ from ..base.base import BaseTransformer
 from .calculations import *
 
 from .dtype import get_mapper_categorical, get_unsigned_integer_type
-from ..utils.utils import get_number_of_rows, get_number_of_columns
+from ..utils.utils import get_number_of_rows, get_number_of_columns, get_data_stats
 from .merge_dataset import merge_dataset, merge_submission_dataset
 
 logger = logging.getLogger(__name__)
@@ -80,36 +80,8 @@ class Transformer(BaseTransformer):
             logger.info(duplicated_rows.select(['Season', 'DayNum', 'Gender', 'ID']))
             raise ValueError(f"Data quality check failed: Found {get_number_of_rows(duplicated_rows)} duplicated rows based on Season, DayNum, Gender and ID!")
         
-        list_of_record = []
-        
-        for col in df.columns:
-            base_stat = {
-                'column': col,
-                'num_nulls': df.select(pl.col(col).is_null().sum()).item(),
-                'num_unique': df.select(pl.col(col).n_unique()).item()
-            }
-            if df[col].dtype != pl.Utf8:
-                base_stat.update({
-                    "min_value": df.select(pl.col(col).min()).item(),
-                    "max_value": df.select(pl.col(col).max()).item(),
-                    "mean_value": df.select(pl.col(col).mean()).item()
-                })
-            else:
-                base_stat.update({
-                    "min_value": None,
-                    "max_value": None,
-                    "mean_value": None
-                })
-            list_of_record.append(base_stat)
-            
-        df_stats = pl.DataFrame(list_of_record)
-        with pl.Config(
-            tbl_rows=-1,  # Show all rows
-            fmt_str_lengths=100,  # Increase string length display
-            tbl_width_chars=1000  # Increase table width
-        ):
-            logger.info(f"Data quality checks for silver dataset:\n{df_stats.__repr__()}")
-            
+        get_data_stats(df, df.columns, "silver")
+    
     def _downcast_categorical(self, df: pl.DataFrame, columns_to_encode: list[str]) -> pl.DataFrame:
         mapper_categorical = get_mapper_categorical(
             data=df, 

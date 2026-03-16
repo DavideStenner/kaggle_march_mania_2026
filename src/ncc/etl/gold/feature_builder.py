@@ -8,7 +8,7 @@ from pathlib import Path
 from ncc.etl.gold.transformations.base import BaseGoldTransformation, FeatureDict
 
 from ..base.base import BaseFeatureBuilder
-from ..utils.utils import get_number_of_rows, get_number_of_columns
+from ..utils.utils import get_data_stats, get_number_of_rows, get_number_of_columns
 from .selector import GoldTransformationSelector
 from .kfold import FoldCreator
 
@@ -60,6 +60,8 @@ class FeatureBuilder(BaseFeatureBuilder):
         gold_dataset = gold_dataset.filter(pl.col('train_stage')=='inference')
 
         self.check_data_quality(gold_dataset, feature_dict)
+
+        get_data_stats(gold_dataset, feature_dict['feature_list'], "gold")
         
         logger.info(f"Gold dataset has {get_number_of_rows(gold_dataset)} rows and {get_number_of_columns(gold_dataset)} columns.")
         
@@ -82,6 +84,8 @@ class FeatureBuilder(BaseFeatureBuilder):
         
         self.check_data_quality(gold_dataset, feature_dict)
         
+        get_data_stats(gold_dataset, feature_dict['feature_list'], "gold")
+
         logger.info(f"Gold dataset has {get_number_of_rows(gold_dataset)} rows and {get_number_of_columns(gold_dataset)} columns.")
         
         gold_dataset.write_parquet(Path(gold_folder) / "gold_dataset.parquet")
