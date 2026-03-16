@@ -21,7 +21,7 @@ class BaseModel(ABC):
     #kfold train
     model_list: list[Any]
     #single trained on all
-    model_full: Any
+    model_all: Any
     MODEL_NAME: ClassVar[str]
 
     @abstractmethod

@@ -23,6 +23,7 @@ class LightGBMModel(BaseModel):
     progress_list: list[dict]
     model_list: list[lgb.Booster]
     MODEL_NAME: ClassVar[str] = 'LightGBMModel'
+    model_all: lgb.Booster
     
     def __init__(self, params_model: dict, n_fold: int, log_evaluation: int, experiment_path: str):
         self.n_round = params_model.pop('n_round')

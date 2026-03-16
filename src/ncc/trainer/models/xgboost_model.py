@@ -23,6 +23,7 @@ class XgboostModel(BaseModel):
     progress_list: list[dict]
     model_list: list[xgb.Booster]
     MODEL_NAME: ClassVar[str] = 'XgboostModel'
+    model_all: xgb.Booster
 
     def __init__(self, params_model: dict, n_fold: int, log_evaluation: int, experiment_path: str):
         self.n_round = params_model.pop('n_round')
