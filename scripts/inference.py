@@ -242,7 +242,7 @@ if __name__ == "__main__":
         submission_df = submission_data.select(["ID"]).with_columns(
             pl.Series("Pred", sub_lr_preds)
         )
-        submission_output_path = os.path.join(experiment_path, "data", "inference", "submission.csv")
+        submission_output_path = os.path.join(experiment_path, "data", "inference", "stacked_submission.csv")
         submission_df.sort('ID').write_csv(submission_output_path)
         logger.info(f"Submission saved to {submission_output_path} ({len(submission_df)} rows)")
 
