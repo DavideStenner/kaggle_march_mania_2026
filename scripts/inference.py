@@ -54,6 +54,7 @@ if __name__ == "__main__":
 
         oof_preds_per_model: dict[str, np.ndarray] = {}
         test_preds_per_model: dict[str, np.ndarray] = {}
+        test_preds_all_per_model: dict[str, np.ndarray] = {}
 
         model_list = [model.strip() for model in args.models.split(",")]
         logger.info(f"Models to load and ensemble: {model_list}")
@@ -114,8 +115,16 @@ if __name__ == "__main__":
             )
             test_preds = fold_test_preds.mean(axis=0)
             test_score = _brier_score(test_preds, test_labels)
-            logger.info(f"{model_name} Test Brier Score: {test_score:.6f}")
+            logger.info(f"{model_name} Test Brier Score (kfold avg): {test_score:.6f}")
             test_preds_per_model[model_name] = test_preds
+
+            # model_all predictions
+            test_all_preds = TrainedModel.predict(
+                X_test, TrainedModel.model_all, num_iteration=best_iteration
+            )
+            test_all_score = _brier_score(test_all_preds, test_labels)
+            logger.info(f"{model_name} Test Brier Score (model_all): {test_all_score:.6f}")
+            test_preds_all_per_model[model_name] = test_all_preds
 
         # --- Ensemble ---
         stacked_oof = np.stack(list(oof_preds_per_model.values()))  # (n_models, n_train)
@@ -133,6 +142,11 @@ if __name__ == "__main__":
         ensemble_test_score = _brier_score(ensemble_test, test_labels)
         logger.info(f"Ensemble Test Brier Score ({', '.join(model_list)}): {ensemble_test_score:.6f}")
 
+        stacked_test_all = np.stack(list(test_preds_all_per_model.values()))
+        ensemble_test_all = stacked_test_all.mean(axis=0)
+        ensemble_test_all_score = _brier_score(ensemble_test_all, test_labels)
+        logger.info(f"Ensemble Test Brier Score model_all ({', '.join(model_list)}): {ensemble_test_all_score:.6f}")
+
         # --- Save OOF predictions ---
         oof_df = train_data.select(index_cols + [target_col]).with_columns(
             pl.Series("oof_pred_ensemble", ensemble_oof),
@@ -148,8 +162,13 @@ if __name__ == "__main__":
         # --- Save test predictions ---
         test_df = test_data.select(index_cols + [target_col]).with_columns(
             pl.Series("pred_ensemble", ensemble_test),
+            pl.Series("pred_ensemble_model_all", ensemble_test_all),
             *[
                 pl.Series(f"pred_{model_name}", test_preds_per_model[model_name])
+                for model_name in model_list
+            ],
+            *[
+                pl.Series(f"pred_{model_name}_model_all", test_preds_all_per_model[model_name])
                 for model_name in model_list
             ]
         )
@@ -161,10 +180,12 @@ if __name__ == "__main__":
         scores: dict = {
             "ensemble_oof_brier": ensemble_oof_score,
             "ensemble_test_brier": ensemble_test_score,
+            "ensemble_test_brier_model_all": ensemble_test_all_score,
         }
         for model_name in model_list:
             oof_m = oof_preds_per_model[model_name]
             test_m = test_preds_per_model[model_name]
+            test_m_all = test_preds_all_per_model[model_name]
             valid_m = ~np.isnan(oof_m)
             
             if np.isnan(oof_m).any():
@@ -173,6 +194,7 @@ if __name__ == "__main__":
             
             scores[f"{model_name}_oof_brier"] = _brier_score(oof_m[valid_m], train_labels[valid_m])
             scores[f"{model_name}_test_brier"] = _brier_score(test_m, test_labels)
+            scores[f"{model_name}_test_brier_model_all"] = _brier_score(test_m_all, test_labels)
 
         scores_path = os.path.join(experiment_path, "data", "inference", "inference_scores.json")
         with open(scores_path, "w") as f:
