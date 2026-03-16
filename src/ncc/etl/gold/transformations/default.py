@@ -123,9 +123,24 @@ class DefaultTransformation(BaseGoldTransformation):
         if elos_df.filter(pl.col('TeamElo')<0).height > 0:
             raise ValueError("Negative Elo scores found after forward fill!")
 
-        if inference:
-            elos_df = elos_df.unique()
+        #drop duplicated rows (2026, 131, 1361) has two match on same day...
+        starting_rows_elos = get_number_of_rows(elos_df)
+        elos_df = (
+            elos_df
+            # number of null per rows
+            .with_columns(
+                pl.sum_horizontal(pl.all().is_null()).alias('num_nulls')
+            )
+            .sort(['Season', 'Gender', 'DayNum', 'TeamID', 'num_nulls'])
+            .unique(['Season', 'DayNum', 'Gender', 'TeamID'], keep='first')
+            .drop('num_nulls')
+        )
+        ending_rows_elos = get_number_of_rows(elos_df)
+        
+        if starting_rows_elos != ending_rows_elos:
+            logger.info(f"Dropped {starting_rows_elos - ending_rows_elos} duplicated rows in elos_df which has probably two matches")
 
+        
         df = df.join(
             elos_df.rename({
                 'TeamID': 'lower_team_TeamID',
@@ -135,7 +150,10 @@ class DefaultTransformation(BaseGoldTransformation):
             how='left'
         )
         if get_number_of_rows(df) != starting_rows:
-            logger.info(df.columns)
+            # get duplicated rows
+            duplicated_rows = df.filter(pl.struct(['Season', 'DayNum', 'Gender', 'ID']).is_duplicated())
+            
+            logger.info(duplicated_rows.select(['Season', 'DayNum', 'Gender', 'ID']))
             logger.error(f"Number of rows changed after joining lower team stats: {starting_rows} -> {get_number_of_rows(df)}")
             raise ValueError("Number of rows changed after joining lower team stats!")
         
@@ -150,6 +168,10 @@ class DefaultTransformation(BaseGoldTransformation):
             how='left'
         )
         if get_number_of_rows(df) != starting_rows:
+            # get duplicated rows
+            duplicated_rows = df.filter(pl.struct(['Season', 'DayNum', 'Gender', 'ID']).is_duplicated())
+            
+            logger.info(duplicated_rows.select(['Season', 'DayNum', 'Gender', 'ID']))
             logger.error(f"Number of rows changed after joining upper team stats: {starting_rows} -> {get_number_of_rows(df)}")
             raise ValueError("Number of rows changed after joining upper team stats!")
 
@@ -185,7 +207,7 @@ class DefaultTransformation(BaseGoldTransformation):
         # Create lower team rows
         logger.info('Calculating running stats')
         starting_columns = df.schema.names()
-        
+
         df_lower = df.select([
             'Season', 'DayNum', 'Gender',
             'lower_team_TeamID',
@@ -210,9 +232,23 @@ class DefaultTransformation(BaseGoldTransformation):
             pl.concat([df_lower, df_upper])
             .sort(['Season', 'Gender', 'TeamID', 'DayNum'])
         )
-        if inference:
-            df_team = df_team.unique()
-                    
+        #drop duplicated rows (2026, 131, 1361) has two match on same day...
+        starting_rows_teams = get_number_of_rows(df_team)
+        df_team = (
+            df_team
+            # number of null per rows
+            .with_columns(
+                pl.sum_horizontal(pl.all().is_null()).alias('num_nulls')
+            )
+            .sort(['Season', 'Gender', 'TeamID', 'DayNum', 'num_nulls'])
+            .unique(['Season', 'DayNum', 'Gender', 'TeamID'], keep='first')
+            .drop('num_nulls')
+        )
+        ending_rows_teams = get_number_of_rows(df_team)
+        
+        if starting_rows_teams != ending_rows_teams:
+            logger.info(f"Dropped {starting_rows_teams - ending_rows_teams} duplicated rows in df_team which has probably two matches")
+                  
         # Step 2: Calculate cumulative averages for each team
         logger.info('Calculating cumulative averages for each team')
         df_team = (
@@ -269,7 +305,10 @@ class DefaultTransformation(BaseGoldTransformation):
             how='left'
         )
         if get_number_of_rows(df) != starting_rows:
-            logger.info(df.columns)
+            # get duplicated rows
+            duplicated_rows = df.filter(pl.struct(['Season', 'DayNum', 'Gender', 'ID']).is_duplicated())
+            
+            logger.info(duplicated_rows)
             logger.error(f"Number of rows changed after joining lower team stats: {starting_rows} -> {get_number_of_rows(df)}")
             raise ValueError("Number of rows changed after joining lower team stats!")
         
@@ -284,6 +323,9 @@ class DefaultTransformation(BaseGoldTransformation):
             how='left'
         )
         if get_number_of_rows(df) != starting_rows:
+            # get duplicated rows
+            duplicated_rows = df.filter(pl.struct(['Season', 'DayNum', 'Gender', 'ID']).is_duplicated())
+            logger.info(duplicated_rows.select(['Season', 'DayNum', 'Gender', 'ID']))
             logger.error(f"Number of rows changed after joining upper team stats: {starting_rows} -> {get_number_of_rows(df)}")
             raise ValueError("Number of rows changed after joining upper team stats!")
         
