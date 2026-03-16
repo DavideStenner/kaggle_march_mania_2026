@@ -74,6 +74,12 @@ class Transformer(BaseTransformer):
     
     def data_quality_checks(self, df: pl.DataFrame) -> None:
         # calculate stats (number of nulls, number of unique values, min, max, mean) for each column and log them
+        duplicated_rows = df.filter(pl.struct(['Season', 'DayNum', 'Gender', 'ID']).is_duplicated())
+        
+        if get_number_of_rows(duplicated_rows) > 0:
+            logger.info(duplicated_rows.select(['Season', 'DayNum', 'Gender', 'ID']))
+            raise ValueError(f"Data quality check failed: Found {get_number_of_rows(duplicated_rows)} duplicated rows based on Season, DayNum, Gender and ID!")
+        
         list_of_record = []
         
         for col in df.columns:
