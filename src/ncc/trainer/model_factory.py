@@ -5,6 +5,7 @@ from .models.base_model import BaseModel
 from .models.lightgbm_model import LightGBMModel
 from .models.xgboost_model import XgboostModel
 from .models.catboost_model import CatBoostModel
+from .models.logistic_model import LogisticRegressionModel
 
 logger = logging.getLogger(__name__)
 
@@ -86,3 +87,4 @@ class ModelFactory:
 ModelFactory.register('lightgbm', LightGBMModel)
 ModelFactory.register('xgboost', XgboostModel)
 ModelFactory.register('catboost', CatBoostModel)
+ModelFactory.register('logistic', LogisticRegressionModel)

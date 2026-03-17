@@ -41,6 +41,10 @@ class BaseModel(ABC):
         pass
     
     @abstractmethod
+    def has_iteration_scores(self) -> bool:
+        pass
+    
+    @abstractmethod
     def get_iteration_scores(self, *args, **kwargs) -> pl.DataFrame: 
         pass
     

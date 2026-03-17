@@ -285,6 +285,9 @@ class XgboostModel(BaseModel):
         )
         return feature_importances
     
+    def has_iteration_scores(self) -> bool:
+        return True
+    
     def get_iteration_scores(self) -> pl.DataFrame:
         progress_dict = {
             'time': range(self.n_round),
