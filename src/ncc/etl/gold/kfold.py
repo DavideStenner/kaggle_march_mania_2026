@@ -107,9 +107,11 @@ class FoldCreator:
         
         elif os.environ['PROJECT_STAGE'] == 'stage_2':
             logger.info("Creating folds with embargo for stage 2")
-            raise NotImplementedError
+            data_time = data.filter(pl.col('train_stage') == 'train')
         else:
-            data_time = data
+            raise ValueError(
+                f"Invalid PROJECT_STAGE: {os.environ['PROJECT_STAGE']}. Expected 'stage_1' or 'stage_2'."
+            )
             
         data_time = (
             data_time

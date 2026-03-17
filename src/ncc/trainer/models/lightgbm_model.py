@@ -45,7 +45,7 @@ class LightGBMModel(BaseModel):
             fold_data = pl.scan_parquet(gold_path).filter(pl.col('train_stage') == 'train')
             
         elif os.environ['PROJECT_STAGE'] == 'stage_2':
-            raise NotImplementedError
+            fold_data = pl.scan_parquet(gold_path).filter(pl.col('train_stage') == 'train')
         
         else:
             raise ValueError(f"Invalid PROJECT_STAGE: {os.environ['PROJECT_STAGE']}") 
@@ -168,7 +168,7 @@ class LightGBMModel(BaseModel):
 
         logger.info(f"Starting training on all data")
         
-        train_data = pl.scan_parquet(gold_path)
+        train_data = pl.scan_parquet(gold_path).filter(pl.col('train_stage') == 'train')
         training_kwargs = {}
         
         if os.environ['PROJECT_STAGE'] == 'stage_1':
@@ -185,7 +185,6 @@ class LightGBMModel(BaseModel):
             
             logger.info('Collecting dataset')
             
-            train_data = train_data.filter(pl.col('train_stage') == 'train')
             test_data = pl.scan_parquet(gold_path).filter(pl.col('train_stage') == 'test')
 
             test_matrix = lgb.Dataset(

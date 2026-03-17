@@ -291,7 +291,19 @@ class Transformer(BaseTransformer):
             )
             
         elif os.environ['PROJECT_STAGE'] == 'stage_2':
-            pass
+            logger.info("Project stage is stage_2 - assigning train_stage based on Season and DayNum for stage_2")
+            silver_dataset = silver_dataset.with_columns(
+                (
+                    pl.when(
+                        #https://www.kaggle.com/competitions/march-machine-learning-mania-2026/discussion/679553
+                        (pl.col('DayNum')>=136) & 
+                        (pl.col('SeasonType') == 'NCAA')
+                    )
+                    .then(pl.lit('train'))
+                    .otherwise(pl.lit('__skip__'))
+                    .alias('train_stage')
+                )
+            )
         
         else:
             raise ValueError(f"Invalid PROJECT_STAGE: {os.environ['PROJECT_STAGE']}")

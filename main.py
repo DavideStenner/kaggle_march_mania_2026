@@ -89,7 +89,7 @@ class Orchestrator:
             "-nf", os.getenv("N_FOLD", "5"),
             "-le", os.getenv("LOG_EVALUATION", "10"),
         )
-
+        #TODO CALCULATE FINAL SUBMISSION TRAINING ON ALL DATA
         self.run_step(
             "inference",
             "-m", os.getenv("MODEL_NAME", "lightgbm"),

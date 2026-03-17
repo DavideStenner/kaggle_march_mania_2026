@@ -63,7 +63,7 @@ class LogisticRegressionModel(BaseModel):
             fold_data = pl.scan_parquet(gold_path).filter(pl.col('train_stage') == 'train')
             
         elif os.environ['PROJECT_STAGE'] == 'stage_2':
-            raise NotImplementedError
+            fold_data = pl.scan_parquet(gold_path).filter(pl.col('train_stage') == 'train')
         
         else:
             raise ValueError(f"Invalid PROJECT_STAGE: {os.environ['PROJECT_STAGE']}") 
