@@ -5,6 +5,7 @@ from typing import TypedDict
 class FeatureDict(TypedDict):
     feature_list: list[str]
     categorical_list: list[str]
+    numerical_list: list[str]
     target_list: list[str]
     index_col_list: list[str]
     fold_col: str

@@ -31,6 +31,10 @@ class Explainer:
             experiment_path: str
         ) -> None:
         
+        if not model.has_iteration_scores():
+            logger.warning(f"Model {model.MODEL_NAME} does not have iteration scores. Skipping curve plotting.")
+            return
+        
         progress_df = model.get_iteration_scores()
 
         if isinstance(variable_to_plot, str):
