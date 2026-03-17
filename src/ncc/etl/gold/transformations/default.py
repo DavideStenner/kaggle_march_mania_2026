@@ -429,5 +429,10 @@ class DefaultTransformation(BaseGoldTransformation):
         
         if not inference:
             df = self.data_augmentation(df)
-            
-        return df, {'feature_list': FEATURE_LIST, 'categorical_list': CATEGORICAL_LIST, 'target_list': ['target'], 'index_col_list': INDEX_COL_LIST, 'fold_col': 'fold_info'}
+        
+        feature_dict: FeatureDict = {
+            'feature_list': FEATURE_LIST, 'categorical_list': CATEGORICAL_LIST, 
+            'numerical_list': [col for col in FEATURE_LIST if col not in CATEGORICAL_LIST], 
+            'target_list': ['target'], 'index_col_list': INDEX_COL_LIST, 'fold_col': 'fold_info'
+        }
+        return df, feature_dict
