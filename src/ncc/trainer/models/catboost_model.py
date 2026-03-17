@@ -301,12 +301,17 @@ class CatBoostModel(BaseModel):
         progress_dict = {
             'time': range(self.n_round),
         }
-        list_metric = self.progress_list[0]['validation_0'].keys()
+        if os.environ["PROJECT_STAGE"] == "stage_1":
+            valid_label = 'validation_0'
+        else:
+            valid_label = 'validation'
+            
+        list_metric = self.progress_list[0][valid_label].keys()
         
         for metric_ in list_metric:
             progress_dict.update(
                 {
-                    f"{metric_}_fold_{i}": self.progress_list[i]['validation_0'][metric_]
+                    f"{metric_}_fold_{i}": self.progress_list[i][valid_label][metric_]
                     for i in range(self.n_fold)
                 }
             )
