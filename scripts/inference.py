@@ -49,6 +49,7 @@ if __name__ == "__main__":
         gold_data = pl.read_parquet(gold_path)
         train_data = gold_data.filter(pl.col("train_stage") == "train").with_row_index("__row_idx__")
         test_data = gold_data.filter(pl.col("train_stage") == "test")
+        match_is_tournament = train_data.select(pl.col('DayNumFeat') >= 134).to_numpy().reshape(-1)
 
         train_labels = train_data.select(target_col).to_numpy().reshape(-1)
         test_labels = test_data.select(target_col).to_numpy().reshape(-1)
@@ -82,7 +83,7 @@ if __name__ == "__main__":
             logger.info(f"{model_name} - Loaded best iteration: {best_iteration}")
                 
             oof_preds = np.full(len(train_data), np.nan)
-
+            
             for fold_ in range(n_fold):
                 fold_data = train_data.with_columns(
                     pl.col("fold_info").str.split(", ").list.get(fold_).alias("current_fold")
@@ -100,7 +101,7 @@ if __name__ == "__main__":
                 n_missing = int(np.isnan(oof_preds).sum())
                 logger.info(f"{model_name}: {n_missing} OOF rows have no prediction.")
 
-            oof_score = _brier_score(oof_preds[~np.isnan(oof_preds)], train_labels[~np.isnan(oof_preds)])
+            oof_score = _brier_score(oof_preds[~np.isnan(oof_preds) & match_is_tournament], train_labels[~np.isnan(oof_preds) & match_is_tournament])
             logger.info(f"{model_name} OOF Brier Score: {oof_score:.6f}")
             
             # Save OOF predictions for this model
@@ -143,7 +144,9 @@ if __name__ == "__main__":
             n_missing = int(np.isnan(ensemble_oof).sum())
             logger.info(f"Ensemble OOF has {n_missing} rows with NaN predictions.")
 
-        ensemble_oof_score = _brier_score(ensemble_oof[~np.isnan(ensemble_oof)], train_labels[~np.isnan(ensemble_oof)])
+        ensemble_oof_score = _brier_score(
+            ensemble_oof[~np.isnan(ensemble_oof) & match_is_tournament], train_labels[~np.isnan(ensemble_oof) & match_is_tournament]
+        )
         logger.info(f"\nEnsemble OOF Brier Score ({', '.join(model_list)}): {ensemble_oof_score:.6f}")
 
         stacked_test = np.stack(list(test_preds_per_model.values()))
@@ -166,7 +169,7 @@ if __name__ == "__main__":
         
         oof_lr_preds = np.full(len(train_data), np.nan)
         oof_lr_preds[valid_lr_rows] = lr_meta.predict_proba(meta_oof[valid_lr_rows])[:, 1]
-        oof_lr_score = _brier_score(oof_lr_preds[valid_lr_rows], train_labels[valid_lr_rows])
+        oof_lr_score = _brier_score(oof_lr_preds[valid_lr_rows & match_is_tournament], train_labels[valid_lr_rows & match_is_tournament])
         logger.info(f"Stacked LR OOF Brier Score: {oof_lr_score:.6f}")
 
         X_meta_test = np.column_stack([test_preds_all_per_model[m] for m in model_list])
@@ -223,7 +226,7 @@ if __name__ == "__main__":
                 n_missing = int(np.isnan(oof_m).sum())
                 logger.info(f"{model_name} OOF has {n_missing} rows with NaN predictions. These will be ignored in the OOF score calculation.")
             
-            scores[f"{model_name}_oof_brier"] = _brier_score(oof_m[valid_m], train_labels[valid_m])
+            scores[f"{model_name}_oof_brier"] = _brier_score(oof_m[valid_m & match_is_tournament], train_labels[valid_m & match_is_tournament])
             scores[f"{model_name}_test_brier"] = _brier_score(test_m, test_labels)
             scores[f"{model_name}_test_brier_model_all"] = _brier_score(test_m_all, test_labels)
 
@@ -245,7 +248,8 @@ if __name__ == "__main__":
     elif os.environ["PROJECT_STAGE"] == "stage_2":
         gold_data = pl.read_parquet(gold_path)
         train_data = gold_data.filter(pl.col("train_stage") == "train").with_row_index("__row_idx__")
-
+        match_is_tournament = train_data.select(pl.col('DayNumFeat') >= 134).to_numpy().reshape(-1)
+        
         train_labels = train_data.select(target_col).to_numpy().reshape(-1)
 
         oof_preds_per_model: dict[str, np.ndarray] = {}
@@ -281,7 +285,7 @@ if __name__ == "__main__":
                 fold_data = train_data.with_columns(
                     pl.col("fold_info").str.split(", ").list.get(fold_).alias("current_fold")
                 )
-                valid_data = fold_data.filter(pl.col("current_fold") == "v")
+                valid_data = fold_data.filter(pl.col("current_fold") == "v").filter(pl.col('DayNumFeat') >= 134)
                 valid_indices = valid_data["__row_idx__"].to_numpy()
 
                 preds = TrainedModel.predict(
@@ -294,7 +298,7 @@ if __name__ == "__main__":
                 n_missing = int(np.isnan(oof_preds).sum())
                 logger.info(f"{model_name}: {n_missing} OOF rows have no prediction.")
 
-            oof_score = _brier_score(oof_preds[~np.isnan(oof_preds)], train_labels[~np.isnan(oof_preds)])
+            oof_score = _brier_score(oof_preds[~np.isnan(oof_preds) & match_is_tournament], train_labels[~np.isnan(oof_preds) & match_is_tournament])
             logger.info(f"{model_name} OOF Brier Score: {oof_score:.6f}")
             oof_preds_per_model[model_name] = oof_preds
 
@@ -324,6 +328,16 @@ if __name__ == "__main__":
         stacked_sub_all = np.stack(list(sub_preds_all_per_model.values()))
         ensemble_sub_all = stacked_sub_all.mean(axis=0)
 
+        # --- Blend model (average model_all across all model types) ---
+
+        # --- Blend model (average all fold models across all model types) ---
+        meta_oof = np.column_stack([oof_preds_per_model[m] for m in model_list])
+        oof_blend_preds = np.nanmean(meta_oof, axis=1)
+        valid_lr_rows = ~np.isnan(meta_oof).any(axis=1)
+        oof_blend_score = _brier_score(oof_blend_preds[valid_lr_rows & match_is_tournament], train_labels[valid_lr_rows & match_is_tournament])
+        logger.info(f"Blend OOF Brier Score: {oof_blend_score:.6f}")
+        
+
         # --- Stacked LR meta-model (trained on OOF, applied to model_all preds) ---
         meta_oof = np.column_stack([oof_preds_per_model[m] for m in model_list])
         valid_lr_rows = ~np.isnan(meta_oof).any(axis=1)
@@ -333,7 +347,7 @@ if __name__ == "__main__":
 
         oof_lr_preds = np.full(len(train_data), np.nan)
         oof_lr_preds[valid_lr_rows] = lr_meta.predict_proba(meta_oof[valid_lr_rows])[:, 1]
-        oof_lr_score = _brier_score(oof_lr_preds[valid_lr_rows], train_labels[valid_lr_rows])
+        oof_lr_score = _brier_score(oof_lr_preds[valid_lr_rows & match_is_tournament], train_labels[valid_lr_rows & match_is_tournament])
         logger.info(f"Stacked LR OOF Brier Score: {oof_lr_score:.6f}")
 
         X_meta_sub = np.column_stack([sub_preds_all_per_model[m] for m in model_list])
@@ -358,7 +372,7 @@ if __name__ == "__main__":
         for model_name in model_list:
             oof_m = oof_preds_per_model[model_name]
             valid_m = ~np.isnan(oof_m)
-            scores[f"{model_name}_oof_brier"] = _brier_score(oof_m[valid_m], train_labels[valid_m])
+            scores[f"{model_name}_oof_brier"] = _brier_score(oof_m[valid_m & match_is_tournament], train_labels[valid_m & match_is_tournament])
 
         scores_path = os.path.join(experiment_path, "data", "inference", "inference_scores.json")
         with open(scores_path, "w") as f:
