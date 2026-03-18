@@ -7,6 +7,7 @@ import catboost as cb
 import numpy as np
 import polars as pl
 
+from ...etl.gold.transformations.base import FeatureDict
 from .base_model import BaseModel
 
 from typing import Any, ClassVar
@@ -76,10 +77,8 @@ class CatBoostModel(BaseModel):
         )
         return fold_data
 
-    def train(self, gold_path: str, feature_info_path: str) -> None:
-        
-        with open(feature_info_path, 'r') as f:
-            self.feature_dict = json.load(f)
+    def train(self, gold_path: str, feature_dict: FeatureDict) -> None:
+        self.feature_dict = feature_dict
         
         logger.info(f"Feature dict loaded with {len(self.feature_dict['feature_list'])} features, "
                     f"{len(self.feature_dict['categorical_list'])} categorical features, "
@@ -103,7 +102,8 @@ class CatBoostModel(BaseModel):
                 (pl.col('current_fold') == 't')
             )
             valid_filtered = fold_data.filter(
-                (pl.col('current_fold') == 'v')
+                (pl.col('current_fold') == 'v') &
+                (pl.col('DayNumFeat') >= 134)
             )
             
             train_rows = train_filtered.select(pl.count()).collect().item()
@@ -176,9 +176,8 @@ class CatBoostModel(BaseModel):
             
             _ = gc.collect()
     
-    def train_full(self, gold_path: str, feature_info_path: str) -> None:
-        with open(feature_info_path, 'r') as f:
-            self.feature_dict = json.load(f)
+    def train_full(self, gold_path: str, feature_dict: FeatureDict) -> None:
+        self.feature_dict = feature_dict
         
         with open(os.path.join(self.experiment_path, 'models', self.MODEL_NAME, 'best_result.json'), 'r') as f:
             best_result = json.load(f)

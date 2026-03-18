@@ -13,6 +13,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.linear_model import LogisticRegression
 from sklearn.impute import SimpleImputer
 
+from ...etl.gold.transformations.base import FeatureDict
 from .base_model import BaseModel
 
 from typing import Any, ClassVar
@@ -76,10 +77,8 @@ class LogisticRegressionModel(BaseModel):
         )
         return fold_data
 
-    def train(self, gold_path: str, feature_info_path: str) -> None:
-        
-        with open(feature_info_path, 'r') as f:
-            self.feature_dict = json.load(f)
+    def train(self, gold_path: str, feature_dict: FeatureDict) -> None:
+        self.feature_dict = feature_dict
         
         logger.info(f"Feature dict loaded with {len(self.feature_dict['feature_list'])} features, "
                     f"{len(self.feature_dict['categorical_list'])} categorical features, "
@@ -97,7 +96,8 @@ class LogisticRegressionModel(BaseModel):
                 (pl.col('current_fold') == 't')
             )
             valid_filtered = fold_data.filter(
-                (pl.col('current_fold') == 'v')
+                (pl.col('current_fold') == 'v') &
+                (pl.col('DayNumFeat') >= 134)
             )
             
             train_rows = train_filtered.select(pl.count()).collect().item()
@@ -149,7 +149,7 @@ class LogisticRegressionModel(BaseModel):
                 os.path.join(
                     self.experiment_path,
                     'models', self.MODEL_NAME,
-                    f'lgb_{fold_}.txt'
+                    f'logistic_{fold_}.joblib'
                 )
             )
 
@@ -158,16 +158,12 @@ class LogisticRegressionModel(BaseModel):
             
             _ = gc.collect()
     
-    def train_full(self, gold_path: str, feature_info_path: str) -> None:
-        with open(feature_info_path, 'r') as f:
-            self.feature_dict = json.load(f)
+    def train_full(self, gold_path: str, feature_dict: FeatureDict) -> None:
+        self.feature_dict = feature_dict
         
-        with open(os.path.join(self.experiment_path, 'models', self.MODEL_NAME, 'best_result.json'), 'r') as f:
-            best_result = json.load(f)
-
         logger.info(f"Starting training on all data")
         
-        train_data = pl.scan_parquet(gold_path)
+        train_data = pl.scan_parquet(gold_path).filter(pl.col('train_stage') == 'train')
                     
         train_rows = train_data.select(pl.count()).collect().item()
         
@@ -181,18 +177,17 @@ class LogisticRegressionModel(BaseModel):
         
         model_pipeline = self._get_model_pipeline()
 
+        logger.info('Training model on all data')
+            
+        model_pipeline.fit(
+            train_data.select(self.feature_dict['feature_list']).collect().to_pandas(), 
+            train_data.select(self.feature_dict['target_list']).collect().to_numpy().reshape((-1))
+        )
+
         if os.environ['PROJECT_STAGE'] == 'stage_1':
             #check on test set
-            logger.info('Collecting dataset')
-            
-            train_data = train_data.filter(pl.col('train_stage') == 'train')
             test_data = pl.scan_parquet(gold_path).filter(pl.col('train_stage') == 'test')
 
-            model_pipeline.fit(
-                train_data.select(self.feature_dict['feature_list']).collect().to_pandas(), 
-                train_data.select(self.feature_dict['target_list']).collect().to_numpy().reshape((-1))
-            )
-            
             score_validation = brier_score(
                 model_pipeline.predict_proba(
                     test_data.select(self.feature_dict['feature_list']).collect().to_pandas()
@@ -202,21 +197,21 @@ class LogisticRegressionModel(BaseModel):
             logger.info(f'Validation Brier Score on test set: {score_validation:.6f}')
 
         elif os.environ['PROJECT_STAGE'] == 'stage_2':
-            logger.info(f'Starting training on all data without validation set and using {best_result["best_epoch"]}')
+            pass
 
         joblib.dump(
             model_pipeline, 
             os.path.join(
                 self.experiment_path,
                 'models', self.MODEL_NAME,
-                f'model_full.txt'
+                f'model_full.joblib'
             )
         )
 
         self.model_all = model_pipeline
 
     def predict(self, data: pl.DataFrame, model: Pipeline, num_iteration: int) -> NDArray[np.float64]:
-        return model.predict_proba(data.select(self.feature_dict['feature_list']).to_pandas())  # type: ignore
+        return model.predict_proba(data.select(self.feature_dict['feature_list']).to_pandas())[:, 1]  # type: ignore
 
     def get_feature_importance(self, iteration: int) -> pl.DataFrame:
         # Collect feature importances from all folds

@@ -2,6 +2,7 @@ import os
 import json
 import logging
 
+from ..etl.gold.transformations.base import FeatureDict
 from .model_factory import ModelFactory
 from .explainer import Explainer
 from .models.base_model import BaseModel
@@ -66,8 +67,11 @@ class Trainer:
             json.dump(self.params_model, f, indent=4)
 
         # Step 2: Train the model
+        with open(feature_info_path, 'r') as f:
+            feature_dict: FeatureDict = json.load(f)
+            
         logger.info("Starting model training...")
-        model.train(gold_path=gold_path, feature_info_path=feature_info_path)
+        model.train(gold_path=gold_path, feature_dict=feature_dict)
         logger.info("Model training completed.")
         
         # Step 3: Evaluate score
@@ -105,7 +109,7 @@ class Trainer:
                 
         # Step 6: train on all data
         logger.info('Starting training on all data')        
-        model.train_full(gold_path=gold_path, feature_info_path=feature_info_path)
+        model.train_full(gold_path=gold_path, feature_dict=feature_dict)
         
         logger.info("Training pipeline completed successfully!")
         
