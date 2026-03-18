@@ -61,6 +61,18 @@ def validate_submission_ids(submission_path, sample_path):
         submission_df = pd.read_csv(submission_path)
         sample_df = pd.read_csv(sample_path)
         
+        if submission_df.empty:
+            print(f"Error: Submission file {submission_path} is empty.")
+            sys.exit(1)
+            
+        if (submission_df.shape[0]) != (sample_df.shape[0]):
+            print(f"Warning: Submission file has {submission_df.shape[0]} rows, but sample submission has {sample_df.shape[0]} rows.")
+            sys.exit(1)
+        
+        if (submission_df.columns != sample_df.columns).any():
+            print(f"Warning: Submission columns {submission_df.columns.tolist()} do not match sample submission columns {sample_df.columns.tolist()}.")
+            sys.exit(1)
+            
         print(f"Sample submission has {len(sample_df)} rows")
         print(f"Your submission has {len(submission_df)} rows")
         
