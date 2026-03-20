@@ -281,8 +281,7 @@ class Transformer(BaseTransformer):
                     .then(pl.lit('test'))
                     .when(
                         (pl.col('Season')<=2021) & 
-                        (pl.col('DayNum')>=136) & 
-                        (pl.col('SeasonType') == 'NCAA')
+                        (pl.col('DayNum')>=110)
                     )
                     .then(pl.lit('train'))
                     .otherwise(pl.lit('__skip__'))
@@ -295,9 +294,7 @@ class Transformer(BaseTransformer):
             silver_dataset = silver_dataset.with_columns(
                 (
                     pl.when(
-                        #https://www.kaggle.com/competitions/march-machine-learning-mania-2026/discussion/679553
-                        (pl.col('DayNum')>=136) & 
-                        (pl.col('SeasonType') == 'NCAA')
+                        (pl.col('DayNum')>=110)# & 
                     )
                     .then(pl.lit('train'))
                     .otherwise(pl.lit('__skip__'))

@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 
 CATEGORICAL_LIST = ['Gender', "upper_team_ConfAbbrev", "lower_team_ConfAbbrev"]
 FEATURE_LIST = [
-    "Gender",
+    "Gender", 'DayNumFeat',
     "upper_team_ConsecutiveSeasons_PrevSeason", "upper_team_ConfAbbrev",
     "upper_team_NumRegularSeasonCoaches", "upper_team_RegularCoachChangeDayNum", "upper_team_NumCoachesPerSeason_PrevSeason", 
     "lower_team_ConsecutiveSeasons_PrevSeason",  "lower_team_ConfAbbrev",
