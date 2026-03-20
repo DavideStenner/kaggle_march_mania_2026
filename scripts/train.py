@@ -5,6 +5,7 @@ import json
 
 from dotenv import load_dotenv
 
+from ncc.trainer.models.udf_model import UDF_BASE_MODEL
 from ncc.utils.logger import setup_logger
 from ncc.trainer.trainer import Trainer
 
@@ -20,10 +21,18 @@ def main(experiment: str, model_name: str, n_fold: int, log_evaluation: int) -> 
     feature_info_path: str = os.path.join(experiment_path, os.environ['GOLD_FOLDER'], 'feature_dict.json')
         
     # Load model parameters
-    logger.info(f"Loading model parameters from {os.path.join('params', f'{model_name}_params.json')}")
+    if model_name in UDF_BASE_MODEL.keys():
+        logger.info(f"Model '{model_name}' is a UDF model. Using default parameters for UDF models.")
+        params_model = {}  # Use default parameters for UDF models
+
+        with open(os.path.join("params", f"{UDF_BASE_MODEL[model_name]}_params.json"), 'r') as f:
+            params_model = json.load(f)
     
-    with open(os.path.join("params", f"{model_name}_params.json"), 'r') as f:
-        params_model = json.load(f)
+    else:
+        logger.info(f"Loading model parameters from {os.path.join('params', f'{model_name}_params.json')}")
+    
+        with open(os.path.join("params", f"{model_name}_params.json"), 'r') as f:
+            params_model = json.load(f)
     
     logger.info(f"Model parameters loaded: {json.dumps(params_model, indent=4)}")
     
@@ -61,7 +70,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train machine learning model for March Madness prediction")
 
     parser.add_argument("-e", "--experiment", type=str, required=True, help="Experiment name or ID")
-    parser.add_argument("-m", "--model", type=str, default="lightgbm", help="Model name (default: lightgbm)")
+    parser.add_argument("-m", "--model", type=str, default=None, help="Model name (default: lightgbm)")
     parser.add_argument("-nf", "--n_fold", type=int, default=5, help="Number of cross-validation folds (default: 5)")
     parser.add_argument("-le", "--log_evaluation", type=int, default=50, help="Logging evaluation interval (default: 50)")
     
@@ -69,6 +78,12 @@ if __name__ == "__main__":
 
     setup_logger(experiment=args.experiment, filename="train.log")
     
+    if args.model is None or args.model.strip() == "":
+        from ncc.trainer.model_factory import ModelFactory
+        available_models = [model for model in ModelFactory.list_models() if '_' in model]  # Only include UDF models
+        logger.info(f"No model specified. Using all models: {available_models}")
+        args.model = ",".join(available_models)
+        
     model_list = [model.strip() for model in args.model.split(",")]
     logger.info(f"Models to train: {model_list}")
     
