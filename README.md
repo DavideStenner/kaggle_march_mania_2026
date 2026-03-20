@@ -16,3 +16,10 @@ kaggle competitions download "march-machine-learning-mania-2026" -p "data"
 
 #then unzip
 ```
+
+# Submission
+
+```bash
+python scripts/submit -e {EXPERIMENT_NAME} -s {SUB_TYPE}
+#-s one of ['blend', 'model_all', 'stacked']
+```
