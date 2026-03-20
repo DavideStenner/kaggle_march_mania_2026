@@ -26,8 +26,7 @@ if __name__ == "__main__":
     parser.add_argument("-e", "--experiment", type=str, required=True, help="Experiment name")
     parser.add_argument(
         "-m", "--models",
-        type=str,
-        required=True,
+        type=str, default=None,
         help="Model names to load and ensemble (e.g. lightgbm xgboost)"
     )
     args = parser.parse_args()
@@ -44,6 +43,20 @@ if __name__ == "__main__":
     n_fold = int(os.getenv("NUM_FOLD", "5"))
     target_col: str = feature_dict["target_list"][0]
     index_cols: list[str] = feature_dict["index_col_list"]
+
+    if args.models is None or args.models.strip() == "":
+        # check each folder in experiment_path/models and use any folder name that matches a registered model as a model to load
+        from ncc.trainer.model_factory import ModelFactory
+        
+        model_list = [
+            model for model in ModelFactory.list_models()
+            if os.path.isdir(os.path.join(experiment_path, "models", ModelFactory._registry[model].MODEL_NAME))
+        ]
+        
+    else:
+        model_list = [model.strip() for model in args.models.split(",")]
+
+    logger.info(f"Models to load and ensemble: {model_list}")
 
     if os.environ["PROJECT_STAGE"] == "stage_1":
         gold_data = pl.read_parquet(gold_path)
@@ -63,9 +76,6 @@ if __name__ == "__main__":
         submission_data = pl.read_parquet(submission_path)
         logger.info(f"Loaded submission data: {submission_data.shape[0]} rows")
 
-        model_list = [model.strip() for model in args.models.split(",")]
-        logger.info(f"Models to load and ensemble: {model_list}")
-        
         for model_name in model_list:
             model_name = model_name.strip()
             
@@ -99,7 +109,6 @@ if __name__ == "__main__":
 
             if np.isnan(oof_preds).any():
                 n_missing = int(np.isnan(oof_preds).sum())
-                logger.info(f"{model_name}: {n_missing} OOF rows have no prediction.")
 
             oof_score = _brier_score(oof_preds[~np.isnan(oof_preds) & match_is_tournament], train_labels[~np.isnan(oof_preds) & match_is_tournament])
             logger.info(f"{model_name} OOF Brier Score: {oof_score:.6f}")
@@ -142,7 +151,6 @@ if __name__ == "__main__":
         
         if np.isnan(ensemble_oof).any():
             n_missing = int(np.isnan(ensemble_oof).sum())
-            logger.info(f"Ensemble OOF has {n_missing} rows with NaN predictions.")
 
         ensemble_oof_score = _brier_score(
             ensemble_oof[~np.isnan(ensemble_oof) & match_is_tournament], train_labels[~np.isnan(ensemble_oof) & match_is_tournament]
@@ -224,7 +232,6 @@ if __name__ == "__main__":
             
             if np.isnan(oof_m).any():
                 n_missing = int(np.isnan(oof_m).sum())
-                logger.info(f"{model_name} OOF has {n_missing} rows with NaN predictions. These will be ignored in the OOF score calculation.")
             
             scores[f"{model_name}_oof_brier"] = _brier_score(oof_m[valid_m & match_is_tournament], train_labels[valid_m & match_is_tournament])
             scores[f"{model_name}_test_brier"] = _brier_score(test_m, test_labels)
@@ -260,9 +267,6 @@ if __name__ == "__main__":
         submission_data = pl.read_parquet(submission_path)
         logger.info(f"Loaded submission data: {submission_data.shape[0]} rows")
 
-        model_list = [model.strip() for model in args.models.split(",")]
-        logger.info(f"Models to load and ensemble: {model_list}")
-
         for model_name in model_list:
             model_name = model_name.strip()
 
@@ -296,7 +300,6 @@ if __name__ == "__main__":
 
             if np.isnan(oof_preds).any():
                 n_missing = int(np.isnan(oof_preds).sum())
-                logger.info(f"{model_name}: {n_missing} OOF rows have no prediction.")
 
             oof_score = _brier_score(oof_preds[~np.isnan(oof_preds) & match_is_tournament], train_labels[~np.isnan(oof_preds) & match_is_tournament])
             logger.info(f"{model_name} OOF Brier Score: {oof_score:.6f}")
