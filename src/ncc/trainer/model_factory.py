@@ -1,5 +1,8 @@
 import logging
+import os
 from typing import Dict, Type, Any
+
+from ..trainer.models.udf_model import UDF_MODELS
 
 from .models.base_model import BaseModel
 from .models.lightgbm_model import LightGBMModel
@@ -88,3 +91,11 @@ ModelFactory.register('lightgbm', LightGBMModel)
 ModelFactory.register('xgboost', XgboostModel)
 ModelFactory.register('catboost', CatBoostModel)
 ModelFactory.register('logistic', LogisticRegressionModel)
+
+if int(os.getenv("USE_UDF_MODEL", "0")) == 1:
+    logger.info("USE_UDF_MODEL is set to true. Registering UDF models.")
+    
+    # Auto-register all dynamically generated UDF models
+    for _name, _cls in UDF_MODELS.items():
+        logger.info(f"Registering UDF model: {_name}")
+        ModelFactory.register(_name, _cls)
