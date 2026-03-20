@@ -20,7 +20,8 @@ dependencies = [
     "nbformat",
     "catboost",
     "pandas",
-    "pyarrow"
+    "pyarrow",
+    "numba"
 ]
 
 [tool.setuptools]

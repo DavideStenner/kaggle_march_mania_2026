@@ -20,11 +20,8 @@ class brier_score():
         return False
 
     def evaluate(self, approxes, target, weight):
-        assert len(approxes) == 1
-        assert len(target) == len(approxes[0])
-
-        labels = np.array(target).astype(int)
-        logits = np.array(approxes[0])
+        labels = target.astype(np.float64)
+        logits = approxes[0]
         probs = 1 / (1 + np.exp(-logits))
         
         score_ = np.mean((probs - labels) ** 2)
